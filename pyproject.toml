@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "termcolor-manager"
+version = "1.0.0"
+description = "Terminal aesthetic color manager for Linux CLI/TUI tools"
+authors = [{ name = "Zaqv43" }]
+license = { text = "MIT" }
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+termcolor = "termcolor_manager.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
