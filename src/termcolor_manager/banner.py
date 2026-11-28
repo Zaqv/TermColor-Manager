@@ -1,0 +1,49 @@
+import re
+
+RESET = "\033[0m"
+
+BANNER_LINES = [
+    "████████╗███████╗██████╗ ███╗   ███╗ ██████╗ ██████╗ ██╗      ██████╗ ██████╗ ",
+    "╚══██╔══╝██╔════╝██╔══██╗████╗ ████║██╔════╝██╔═══██╗██║     ██╔═══██╗██╔══██╗",
+    "   ██║   █████╗  ██████╔╝██╔████╔██║██║     ██║   ██║██║     ██║   ██║██████╔╝",
+    "   ██║   ██╔══╝  ██╔══██╗██║╚██╔╝██║██║     ██║   ██║██║     ██║   ██║██╔══██╗",
+    "   ██║   ███████╗██║  ██║██║ ╚═╝ ██║╚██████╗╚██████╔╝███████╗╚██████╔╝██║  ██║",
+    "   ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝ ╚═════╝ ╚═════╝ ╚══════╝ ╚═════╝ ╚═╝  ╚═╝",
+    "                              ╲",
+    "                               ╲━━━━━━━ By Zaqv43",
+]
+
+DEFAULT_HEX = "5aaaff"
+
+HEX_PATTERN = re.compile(r"^#?[0-9a-fA-F]{6}$")
+
+
+def is_valid_hex(value):
+    if value is None:
+        return False
+    return bool(HEX_PATTERN.match(value.strip()))
+
+
+def normalize_hex(value):
+    value = value.strip()
+    if value.startswith("#"):
+        value = value[1:]
+    return value.lower()
+
+
+def hex_to_rgb(hex_value):
+    hex_value = normalize_hex(hex_value)
+    return int(hex_value[0:2], 16), int(hex_value[2:4], 16), int(hex_value[4:6], 16)
+
+
+def ansi_color(hex_value):
+    r, g, b = hex_to_rgb(hex_value)
+    return f"\033[38;2;{r};{g};{b}m"
+
+
+def render_banner(hex_value=None, enabled=True):
+    if not enabled:
+        return ""
+    color = ansi_color(hex_value or DEFAULT_HEX)
+    lines = [f"{color}{line}{RESET}" for line in BANNER_LINES]
+    return "\n".join(lines) + "\n"
