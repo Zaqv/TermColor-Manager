@@ -65,8 +65,8 @@ Ele é escrito em Python puro, **sem nenhuma dependência externa**, e foca em L
 | 🔌 | **Plugins** | Adicione suporte a novas ferramentas soltando um arquivo `.py` |
 | 🔄 | **Atualização fácil** | `termcolor update` e pronto |
 | 🔄 | **Atualização automática** | Verifica tags novas ao iniciar e reinicia o processo para abrir a versão atualizada |
-| 👁️ | **Prévia de cor** | Confirme o cubo de cor, o código hex e os valores RGB antes de aplicar |
-| 🧼 | **Interface limpa** | A tela é limpa a cada escolha, com logs `[INFO]` `[SUCCESS]` `[ERROR]` e barra de progresso |
+| 👁️ | **Prévia de cor** | Veja a amostra da cor ao lado dos presets e confirme hex e RGB antes de aplicar |
+| 🧼 | **Interface limpa** | Navegue pelos menus com as setas; a tela e a prévia são atualizadas a cada escolha |
 | 🎨 | **Banner dinâmico** | O banner muda para a cor que você escolheu |
 
 ## 📦 Instalação
@@ -117,15 +117,17 @@ Ao rodar `termcolor`, o programa verifica atualizações, mostra o banner, a ani
                                ╲
                                 ╲━━━━━━━ By Zaqv43
 
-[1] Apply to all installed tools
-[2] Choose manually
-[3] Restore default
-[0] Exit
+> [1] Apply to all installed tools
+  [2] Choose manually
+  [3] Restore default
+  [0] Exit
+
+Use ↑/↓ to move through options and Enter to select. In the preset list, the color preview updates next to the selection.
 ```
 
 | Opção | O que faz |
 | :-: | --- |
-| `1` | Permite escolher preset ou informar um código RGB/HEX; mostra uma prévia e permite confirmar antes de aplicar |
+| `1` | Permite navegar pelos presets com ↑/↓ e ver a prévia ao lado, ou informar um código RGB/HEX |
 | `2` | Mostra a lista de ferramentas detectadas para você escolher quais alterar |
 | `3` | Restaura as configurações originais a partir dos backups |
 | `0` | Sai |

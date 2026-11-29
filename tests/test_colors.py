@@ -14,6 +14,8 @@ from termcolor_manager.menu import (
     apply_to_handlers,
     handle_color_flow,
     read_color_input,
+    select_preset,
+    show_main_menu,
     show_color_preview,
 )
 
@@ -44,6 +46,31 @@ class ColorTests(unittest.TestCase):
         self.assertIn("#ff0080", rendered)
         self.assertIn("RGB 255, 0, 128", rendered)
         self.assertIn(banner.ansi_color("ff0080"), rendered)
+
+    def test_preset_selector_updates_side_preview_with_arrow_keys(self):
+        output = StringIO()
+        with patch("termcolor_manager.menu.read_key", side_effect=("down", "enter")), patch(
+            "termcolor_manager.menu.clear_screen"
+        ) as clear, patch(
+            "termcolor_manager.menu.shutil.get_terminal_size", return_value=(80, 24)
+        ), patch("termcolor_manager.menu.sys.stdin.isatty", return_value=True), redirect_stdout(
+            output
+        ):
+            selected = select_preset()
+
+        self.assertEqual(selected, colors.preset_hex(1))
+        rendered = output.getvalue()
+        self.assertIn("Ruby", rendered)
+        self.assertIn("Crimson", rendered)
+        self.assertIn("\033[48;2;220;20;60m", rendered)
+        self.assertGreaterEqual(clear.call_count, 3)
+
+    def test_main_menu_uses_arrow_navigation(self):
+        with patch("termcolor_manager.menu.read_key", side_effect=("down", "enter")), patch(
+            "termcolor_manager.menu.clear_screen"
+        ) as clear, patch("termcolor_manager.menu.banner.render_banner", return_value="banner"):
+            self.assertEqual(show_main_menu(), "2")
+        self.assertEqual(clear.call_count, 3)
 
 
 class ColorMenuTests(unittest.TestCase):
@@ -167,10 +194,10 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(updates.check_for_updates())
 
     @patch("termcolor_manager.updates.update_to_tag", return_value=True)
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.2.1")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.3.1")
     def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_called_once_with("v1.2.1")
+        update_to_tag.assert_called_once_with("v1.3.1")
 
 
 class RestartTests(unittest.TestCase):

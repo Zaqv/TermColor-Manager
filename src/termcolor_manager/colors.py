@@ -99,3 +99,10 @@ def render_preview(hex_color):
     red, green, blue = banner.hex_to_rgb(normalized)
     swatch = f"{banner.ansi_color(normalized)}████\n████{banner.RESET}"
     return f"Color preview:\n{swatch}  #{normalized} (RGB {red}, {green}, {blue})\n"
+
+
+def render_color_cube(hex_color, width=28, height=10):
+    normalized = banner.normalize_hex(hex_color)
+    red, green, blue = banner.hex_to_rgb(normalized)
+    cube = f"\033[48;2;{red};{green};{blue}m{' ' * width}{banner.RESET}"
+    return [cube] * height

@@ -1,3 +1,5 @@
+import os
+import shutil
 import sys
 
 from . import banner, colors, config, history, logger, profiles, progress
@@ -15,33 +17,134 @@ def prompt(text):
     return input()
 
 
+def read_key():
+    if not sys.stdin.isatty():
+        return prompt("> ").strip().lower()
+
+    if os.name == "nt":
+        import msvcrt
+
+        key = msvcrt.getwch()
+        if key in ("\x00", "\xe0"):
+            return {"H": "up", "P": "down"}.get(msvcrt.getwch(), "")
+        if key in ("\r", "\n"):
+            return "enter"
+        if key == "\x1b":
+            return "escape"
+        return key.lower()
+
+    import termios
+    import tty
+
+    file_descriptor = sys.stdin.fileno()
+    previous_settings = termios.tcgetattr(file_descriptor)
+    try:
+        tty.setraw(file_descriptor)
+        key = sys.stdin.read(1)
+        if key == "\x03":
+            raise KeyboardInterrupt
+        if key == "\x1b":
+            sequence = sys.stdin.read(2)
+            return {"\x1b[A": "up", "\x1b[B": "down"}.get(key + sequence, "escape")
+        if key in ("\r", "\n"):
+            return "enter"
+        return key.lower()
+    finally:
+        termios.tcsetattr(file_descriptor, termios.TCSADRAIN, previous_settings)
+
+
+def select_option(title, options):
+    selected = 0
+    while True:
+        clear_screen()
+        sys.stdout.write(f"{title} (↑/↓, Enter)\n\n")
+        for index, option in enumerate(options):
+            marker = ">" if index == selected else " "
+            sys.stdout.write(f"{marker} {option}\n")
+
+        key = read_key()
+        if key == "up":
+            selected = (selected - 1) % len(options)
+        elif key == "down":
+            selected = (selected + 1) % len(options)
+        elif key == "enter":
+            clear_screen()
+            return selected
+        elif key in ("escape", "q"):
+            clear_screen()
+            return None
+        elif key.isdigit() and 1 <= int(key) <= len(options):
+            clear_screen()
+            return int(key) - 1
+        elif not sys.stdin.isatty():
+            return None
+
+
+def select_preset():
+    selected = 0
+    while True:
+        clear_screen()
+        columns, rows = shutil.get_terminal_size((80, 24))
+        visible_count = max(1, min(len(colors.PRESETS), rows - 6))
+        first_visible = max(0, min(selected - visible_count + 1, len(colors.PRESETS) - visible_count))
+        last_visible = first_visible + visible_count
+        sys.stdout.write("Choose a preset color (↑/↓, Enter, Esc)\n\n")
+        if columns >= 62:
+            left_width = 25
+            preview_lines = colors.render_color_cube(colors.preset_hex(selected), width=32, height=14)
+            red, green, blue = colors.PRESETS[selected][1]
+            preview_lines.extend(
+                ["", f"#{colors.preset_hex(selected)}", f"RGB {red}, {green}, {blue}"]
+            )
+            listed = []
+            for index in range(first_visible, last_visible):
+                marker = ">" if index == selected else " "
+                listed.append(f"{marker} [{index + 1:2}] {colors.PRESETS[index][0]}")
+            line_count = max(len(listed), len(preview_lines))
+            for index in range(line_count):
+                left = listed[index] if index < len(listed) else ""
+                right = preview_lines[index] if index < len(preview_lines) else ""
+                sys.stdout.write(f"{left:<{left_width}}  {right}\n")
+        else:
+            for index in range(first_visible, last_visible):
+                marker = ">" if index == selected else " "
+                sys.stdout.write(f"{marker} [{index + 1:2}] {colors.PRESETS[index][0]}\n")
+            show_color_preview(colors.preset_hex(selected))
+
+        key = read_key()
+        if key == "up":
+            selected = (selected - 1) % len(colors.PRESETS)
+        elif key == "down":
+            selected = (selected + 1) % len(colors.PRESETS)
+        elif key == "enter":
+            clear_screen()
+            return colors.preset_hex(selected)
+        elif key in ("escape", "q"):
+            clear_screen()
+            return None
+        elif key.isdigit() and 1 <= int(key) <= len(colors.PRESETS):
+            selected = int(key) - 1
+        elif not sys.stdin.isatty():
+            return None
+
+
 def show_color_preview(hex_color):
     sys.stdout.write(colors.render_preview(hex_color))
 
 
 def read_color_input():
-    options = [
-        "Choose a color type:",
-        "[1] Preset color",
-        "[2] RGB/HEX code",
-    ]
-    options.append("[R] Restore defaults")
-    sys.stdout.write("\n".join(options) + "\n")
-    choice = prompt("> ").strip().lower()
-
-    if choice in ("r", "reset", "restore", "default"):
-        return "reset"
-    if choice == "1":
-        for index, (name, _) in enumerate(colors.PRESETS, start=1):
-            sys.stdout.write(f"[{index:2}] {name}\n")
-        selected = prompt("Choose a preset number:\n> ").strip()
-        if not selected.isdigit():
-            return None
-        preset = colors.preset_hex(int(selected) - 1)
+    choice = select_option(
+        "Choose a color type",
+        ("Preset color", "RGB/HEX code", "Restore defaults"),
+    )
+    if choice == 0:
+        preset = select_preset()
         return (preset, "preset") if preset is not None else None
-    if choice == "2":
+    if choice == 1:
         value = prompt("Type a hex or RGB color (for example #ff0080 or 255, 0, 128):\n> ").strip()
         return colors.parse_color(value)
+    if choice == 2:
+        return "reset"
     return None
 
 
@@ -51,16 +154,33 @@ def confirm(text):
 
 
 def show_main_menu(hex_color=None, banner_enabled=True):
-    sys.stdout.write(banner.render_banner(hex_color, banner_enabled))
-    lines = [
-        "[1] Apply to all installed tools",
-        "[2] Choose manually",
-        "[3] Restore default",
-        "[0] Exit",
-        "",
-    ]
-    sys.stdout.write("\n".join(lines) + "\n")
-    return prompt("Choose: ").strip()
+    options = (
+        "Apply to all installed tools",
+        "Choose manually",
+        "Restore default",
+        "Exit",
+    )
+    selected = 0
+    while True:
+        clear_screen()
+        sys.stdout.write(banner.render_banner(hex_color, banner_enabled))
+        sys.stdout.write("Choose an option (↑/↓, Enter)\n\n")
+        for index, option in enumerate(options):
+            marker = ">" if index == selected else " "
+            sys.stdout.write(f"{marker} [{(index + 1) % 4}] {option}\n")
+        key = read_key()
+        if key == "up":
+            selected = (selected - 1) % len(options)
+        elif key == "down":
+            selected = (selected + 1) % len(options)
+        elif key == "enter":
+            clear_screen()
+            return ("1", "2", "3", "0")[selected]
+        elif key.isdigit() and key in ("0", "1", "2", "3"):
+            clear_screen()
+            return key
+        elif not sys.stdin.isatty():
+            return ""
 
 
 def manual_selection(handlers):
