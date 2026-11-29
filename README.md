@@ -56,7 +56,7 @@ Ele é escrito em Python puro, **sem nenhuma dependência externa**, e foca em L
 
 | | Recurso | Descrição |
 | :-: | --- | --- |
-| 🖌️ | **40 cores predefinidas** | Escolha uma cor por nome ou informe hex (`#ff0000`) ou RGB (`255, 0, 128`) |
+| 🖌️ | **40 cores predefinidas** | Escolha uma cor por nome ou informe hex (`#ff0000`) ou RGB (`255, 0, 128`) em um único campo |
 | 🔍 | **Detecção automática** | Encontra sozinho as ferramentas instaladas e a distribuição Linux |
 | 💾 | **Backup automático** | Copia cada arquivo antes de alterar |
 | ♻️ | **Restaurar padrão** | Volta tudo ao que era antes, direto pelo menu |
@@ -65,7 +65,7 @@ Ele é escrito em Python puro, **sem nenhuma dependência externa**, e foca em L
 | 🔌 | **Plugins** | Adicione suporte a novas ferramentas soltando um arquivo `.py` |
 | 🔄 | **Atualização fácil** | `termcolor update` e pronto |
 | 🔄 | **Atualização automática** | Verifica tags novas ao iniciar e reinicia o processo para abrir a versão atualizada |
-| 👁️ | **Prévia de cor** | Veja uma amostra colorida, o código hex e os valores RGB antes de aplicar |
+| 👁️ | **Prévia de cor** | Confirme o cubo de cor, o código hex e os valores RGB antes de aplicar |
 | 🧼 | **Interface limpa** | A tela é limpa a cada escolha, com logs `[INFO]` `[SUCCESS]` `[ERROR]` e barra de progresso |
 | 🎨 | **Banner dinâmico** | O banner muda para a cor que você escolheu |
 
@@ -125,14 +125,14 @@ Ao rodar `termcolor`, o programa verifica atualizações, mostra o banner, a ani
 
 | Opção | O que faz |
 | :-: | --- |
-| `1` | Permite escolher preset, hex ou RGB; mostra uma prévia antes de aplicar |
+| `1` | Permite escolher preset ou informar um código RGB/HEX; mostra uma prévia e permite confirmar antes de aplicar |
 | `2` | Mostra a lista de ferramentas detectadas para você escolher quais alterar |
 | `3` | Restaura as configurações originais a partir dos backups |
 | `0` | Sai |
 
-Hex aceita `#RRGGBB` ou `RRGGBB`. RGB aceita `R, G, B` ou `rgb(R, G, B)`, com cada componente entre 0 e 255. Uma entrada inválida não altera as configurações.
+Hex aceita `#RRGGBB` ou `RRGGBB`. RGB aceita `R, G, B` ou `rgb(R, G, B)`, com cada componente entre 0 e 255. O campo RGB/HEX identifica o formato automaticamente. Uma entrada inválida não altera as configurações.
 
-Após escolher uma cor, o programa exibe uma amostra colorida com os valores hex e RGB antes de aplicá-la. Escolha **TermColor Manager (banner)** na seleção manual para alterar a cor do banner do próprio aplicativo.
+Após escolher uma cor, o programa exibe um cubo colorido compacto com os valores hex e RGB e pergunta se a cor está correta. Se responder não à confirmação de aplicação, volta à escolha de cores. A opção de salvar perfil aparece apenas para cores digitadas manualmente em RGB ou HEX, nunca para presets. Escolha **TermColor Manager (banner)** na seleção manual para alterar a cor do banner do próprio aplicativo.
 
 ## 💻 Comandos
 

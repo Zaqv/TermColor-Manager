@@ -79,6 +79,15 @@ def normalize_color(value, color_format):
     return None
 
 
+def parse_color(value):
+    if banner.is_valid_hex(value):
+        return banner.normalize_hex(value), "hex"
+    rgb = parse_rgb(value)
+    if rgb is not None:
+        return rgb_to_hex(*rgb), "rgb"
+    return None
+
+
 def preset_hex(index):
     if not 0 <= index < len(PRESETS):
         return None
@@ -88,5 +97,5 @@ def preset_hex(index):
 def render_preview(hex_color):
     normalized = banner.normalize_hex(hex_color)
     red, green, blue = banner.hex_to_rgb(normalized)
-    swatch = f"{banner.ansi_color(normalized)}  ████████  {banner.RESET}"
-    return f"Color preview: {swatch} #{normalized} (RGB {red}, {green}, {blue})\n"
+    swatch = f"{banner.ansi_color(normalized)}████\n████{banner.RESET}"
+    return f"Color preview:\n{swatch}  #{normalized} (RGB {red}, {green}, {blue})\n"

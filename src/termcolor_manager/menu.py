@@ -23,8 +23,7 @@ def read_color_input():
     options = [
         "Choose a color type:",
         "[1] Preset color",
-        "[2] Hex code",
-        "[3] RGB code",
+        "[2] RGB/HEX code",
     ]
     options.append("[R] Restore defaults")
     sys.stdout.write("\n".join(options) + "\n")
@@ -38,12 +37,11 @@ def read_color_input():
         selected = prompt("Choose a preset number:\n> ").strip()
         if not selected.isdigit():
             return None
-        return colors.preset_hex(int(selected) - 1)
+        preset = colors.preset_hex(int(selected) - 1)
+        return (preset, "preset") if preset is not None else None
     if choice == "2":
-        return colors.normalize_color(prompt("Type a hex color code:\n> ").strip(), "hex")
-    if choice == "3":
-        value = prompt("Type an RGB color (for example 255, 0, 128):\n> ").strip()
-        return colors.normalize_color(value, "rgb")
+        value = prompt("Type a hex or RGB color (for example #ff0080 or 255, 0, 128):\n> ").strip()
+        return colors.parse_color(value)
     return None
 
 
@@ -86,14 +84,15 @@ def manual_selection(handlers):
 def apply_to_handlers(handlers, hex_color, cfg):
     if not handlers:
         logger.warn("No tools selected")
-        return
+        return False
 
     if cfg.get("confirm_before_apply", True):
         names = ", ".join(handler.display_name for handler in handlers)
-        description = f"color #{banner.normalize_hex(hex_color)}"
-        if not confirm(f"Apply {description} to: {names}?"):
+        if not confirm(
+            f"Is #{banner.normalize_hex(hex_color)} the right color to apply to {names}?"
+        ):
             logger.info("Operation cancelled by user")
-            return
+            return False
 
     total = len(handlers)
     for current, handler in enumerate(handlers, start=1):
@@ -129,6 +128,7 @@ def apply_to_handlers(handlers, hex_color, cfg):
         "All operations have finished.\n"
         "================================\n"
     )
+    return True
 
 
 def restore_defaults(handlers, cfg=None):
@@ -155,20 +155,25 @@ def offer_save_profile(hex_color, handlers):
 
 
 def handle_color_flow(handlers_scope, cfg):
-    hex_color = read_color_input()
-    clear_screen()
+    while True:
+        selection = read_color_input()
+        clear_screen()
 
-    if hex_color == "reset":
-        restore_defaults(handlers_scope, cfg)
+        if selection == "reset":
+            restore_defaults(handlers_scope, cfg)
+            return
+
+        if selection is None:
+            logger.error("Invalid choice or color code; settings were not changed")
+            return
+
+        hex_color, source = selection
+        show_color_preview(hex_color)
+        if not apply_to_handlers(handlers_scope, hex_color, cfg):
+            continue
+        if source in ("hex", "rgb"):
+            offer_save_profile(hex_color, handlers_scope)
         return
-
-    if hex_color is None:
-        logger.error("Invalid choice or color code; settings were not changed")
-        return
-
-    show_color_preview(hex_color)
-    apply_to_handlers(handlers_scope, hex_color, cfg)
-    offer_save_profile(hex_color, handlers_scope)
 
 
 def run_menu(banner_enabled=True):

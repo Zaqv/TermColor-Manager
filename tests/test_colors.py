@@ -27,6 +27,8 @@ class ColorTests(unittest.TestCase):
         self.assertEqual(colors.normalize_color("#FF0080", "hex"), "ff0080")
         self.assertEqual(colors.normalize_color("255, 0, 128", "rgb"), "ff0080")
         self.assertEqual(colors.normalize_color("rgb(0, 0, 255)", "rgb"), "0000ff")
+        self.assertEqual(colors.parse_color("#FF0080"), ("ff0080", "hex"))
+        self.assertEqual(colors.parse_color("rgb(0, 0, 255)"), ("0000ff", "rgb"))
 
     def test_invalid_rgb_inputs_are_rejected(self):
         for value in ("256, 0, 0", "rgb(0, 0, 1", "1, 2", "red"):
@@ -38,7 +40,7 @@ class ColorTests(unittest.TestCase):
         with redirect_stdout(output):
             show_color_preview("ff0080")
         rendered = output.getvalue()
-        self.assertIn("████████", rendered)
+        self.assertIn("████\n████", rendered)
         self.assertIn("#ff0080", rendered)
         self.assertIn("RGB 255, 0, 128", rendered)
         self.assertIn(banner.ansi_color("ff0080"), rendered)
@@ -54,17 +56,44 @@ class ColorMenuTests(unittest.TestCase):
 
     def test_color_preview_is_shown_before_apply(self):
         calls = []
-        with patch("termcolor_manager.menu.read_color_input", return_value="ff0080"), patch(
+        with patch("termcolor_manager.menu.read_color_input", return_value=("ff0080", "hex")), patch(
             "termcolor_manager.menu.clear_screen"
         ), patch(
             "termcolor_manager.menu.show_color_preview",
             side_effect=lambda color: calls.append(("preview", color)),
         ), patch(
             "termcolor_manager.menu.apply_to_handlers",
-            side_effect=lambda handlers, color, cfg: calls.append(("apply", color)),
+            side_effect=lambda handlers, color, cfg: calls.append(("apply", color)) or True,
         ), patch("termcolor_manager.menu.offer_save_profile"):
             handle_color_flow([TermColorHandler()], {})
         self.assertEqual(calls, [("preview", "ff0080"), ("apply", "ff0080")])
+
+    def test_declining_apply_returns_to_color_choices(self):
+        choices = iter([("ff0080", "hex"), ("007fff", "preset")])
+        applied = []
+        with patch("termcolor_manager.menu.read_color_input", side_effect=lambda: next(choices)), patch(
+            "termcolor_manager.menu.clear_screen"
+        ), patch("termcolor_manager.menu.show_color_preview"), patch(
+            "termcolor_manager.menu.apply_to_handlers",
+            side_effect=lambda handlers, color, cfg: applied.append(color) or color == "007fff",
+        ), patch("termcolor_manager.menu.offer_save_profile") as save_profile:
+            handle_color_flow([TermColorHandler()], {})
+        self.assertEqual(applied, ["ff0080", "007fff"])
+        save_profile.assert_not_called()
+
+    def test_only_manual_hex_or_rgb_can_be_saved_as_profile(self):
+        for source, should_offer_profile in (("hex", True), ("rgb", True), ("preset", False)):
+            with self.subTest(source=source):
+                with patch(
+                    "termcolor_manager.menu.read_color_input",
+                    return_value=("ff0080", source),
+                ), patch("termcolor_manager.menu.clear_screen"), patch(
+                    "termcolor_manager.menu.show_color_preview"
+                ), patch(
+                    "termcolor_manager.menu.apply_to_handlers", return_value=True
+                ), patch("termcolor_manager.menu.offer_save_profile") as save_profile:
+                    handle_color_flow([TermColorHandler()], {})
+                self.assertEqual(save_profile.called, should_offer_profile)
 
     def test_legacy_rainbow_wrapper_is_removed_but_solid_wrapper_is_kept(self):
         rainbow_config = (
@@ -138,10 +167,10 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(updates.check_for_updates())
 
     @patch("termcolor_manager.updates.update_to_tag", return_value=True)
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.1.6")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.2.1")
     def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_called_once_with("v1.1.6")
+        update_to_tag.assert_called_once_with("v1.2.1")
 
 
 class RestartTests(unittest.TestCase):
