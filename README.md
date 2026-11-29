@@ -11,7 +11,7 @@
                                 ╲━━━━━━━ By Zaqv43
 ```
 
-**Troque as cores das suas ferramentas de terminal com um único código hexadecimal.**
+**Personalize as cores das suas ferramentas de terminal com presets, hex ou RGB.**
 
 [![CI](https://img.shields.io/github/actions/workflow/status/Zaqv/TermColor-Manager/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/Zaqv/TermColor-Manager/actions)
 [![Versão](https://img.shields.io/github/v/tag/Zaqv/TermColor-Manager?style=for-the-badge&label=vers%C3%A3o&color=5aaaff)](https://github.com/Zaqv/TermColor-Manager/tags)
@@ -48,7 +48,7 @@
 
 O **TermColor Manager** é uma ferramenta de terminal para Linux que altera, de uma vez só, a cor de várias ferramentas estéticas de CLI/TUI (Fastfetch, Cava, Btop, Starship, Kitty, Konsole e muitas outras).
 
-Você digita um código hexadecimal, escolhe onde aplicar, e ele edita os arquivos de configuração de cada ferramenta por você, **sempre fazendo backup antes**.
+Escolha entre 40 cores predefinidas, informe um código hexadecimal ou RGB e selecione onde aplicar. O programa edita os arquivos de configuração das ferramentas compatíveis.
 
 Ele é escrito em Python puro, **sem nenhuma dependência externa**, e foca em Linux desktop moderno: Ubuntu, Kubuntu, **KDE neon**, Linux Mint, Arch, CachyOS, Fedora e derivadas.
 
@@ -56,7 +56,7 @@ Ele é escrito em Python puro, **sem nenhuma dependência externa**, e foca em L
 
 | | Recurso | Descrição |
 | :-: | --- | --- |
-| 🖌️ | **Uma cor, várias ferramentas** | Um hex (`#ff0000`, `ff0000`, `#00ff88`) aplicado em todas as ferramentas detectadas |
+| 🖌️ | **40 cores predefinidas** | Escolha uma cor por nome ou informe hex (`#ff0000`) ou RGB (`255, 0, 128`) |
 | 🔍 | **Detecção automática** | Encontra sozinho as ferramentas instaladas e a distribuição Linux |
 | 💾 | **Backup automático** | Copia cada arquivo antes de alterar |
 | ♻️ | **Restaurar padrão** | Volta tudo ao que era antes, direto pelo menu |
@@ -64,6 +64,8 @@ Ele é escrito em Python puro, **sem nenhuma dependência externa**, e foca em L
 | 📁 | **Perfis de cores** | Salve combinações e reaplique depois com um comando |
 | 🔌 | **Plugins** | Adicione suporte a novas ferramentas soltando um arquivo `.py` |
 | 🔄 | **Atualização fácil** | `termcolor update` e pronto |
+| 🔄 | **Atualização automática** | Verifica tags novas ao iniciar e continua normalmente se estiver atualizado ou sem rede |
+| 🌈 | **Modo arco-íris** | Disponível para Figlet, Lolcat, Pokemon Colorscripts e Pokego |
 | 🧼 | **Interface limpa** | A tela é limpa a cada escolha, com logs `[INFO]` `[SUCCESS]` `[ERROR]` e barra de progresso |
 | 🌈 | **Banner dinâmico** | O banner muda para a cor que você escolheu |
 
@@ -103,12 +105,17 @@ termcolor update
 
 ## 🚀 Como usar
 
-Ao rodar `termcolor`, você vê o banner, a animação de inicialização e o menu:
+Ao rodar `termcolor`, o programa verifica atualizações, mostra o banner, a animação de inicialização e o menu:
 
 ```
-================================
-       TERMCOLOR MANAGER
-================================
+████████╗███████╗██████╗ ███╗   ███╗ ██████╗ ██████╗ ██╗      ██████╗ ██████╗
+╚══██╔══╝██╔════╝██╔══██╗████╗  ████║██╔════╝██╔═══██╗██║     ██╔═══██╗██╔══██╗
+   ██║   █████╗  ██████╔╝██╔████╔██║██║     ██║   ██║██║     ██║   ██║██████╔╝
+   ██║   ██╔══╝  ██╔══██╗██║╚██╔╝██║██║     ██║   ██║██║     ██║   ██║██╔══██╗
+   ██║   ███████╗██║  ██║██║ ╚═╝ ██║╚██████╗╚██████╔╝███████╗╚██████╔╝██║  ██║
+   ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝ ╚═════╝ ╚═════╝ ╚══════╝ ╚═════╝ ╚═╝  ╚═╝
+                               ╲
+                                ╲━━━━━━━ By Zaqv43
 
 [1] Apply to all installed tools
 [2] Choose manually
@@ -118,12 +125,14 @@ Ao rodar `termcolor`, você vê o banner, a animação de inicialização e o me
 
 | Opção | O que faz |
 | :-: | --- |
-| `1` | Pede o hex e aplica em **todas** as ferramentas instaladas |
+| `1` | Permite escolher preset, hex, RGB ou arco-íris e aplica às ferramentas compatíveis |
 | `2` | Mostra a lista de ferramentas detectadas para você escolher quais alterar |
 | `3` | Restaura as configurações originais a partir dos backups |
 | `0` | Sai |
 
-Se você digitar um hex inválido, a ferramenta restaura as configurações originais automaticamente.
+Hex aceita `#RRGGBB` ou `RRGGBB`. RGB aceita `R, G, B` ou `rgb(R, G, B)`, com cada componente entre 0 e 255. Uma entrada inválida não altera as configurações.
+
+O modo arco-íris instala wrappers no Bash/Zsh para Figlet, Pokemon Colorscripts e Pokego; para Lolcat, preserva a saída colorida nativa. As outras ferramentas não recebem esse modo.
 
 ## 💻 Comandos
 
@@ -135,7 +144,7 @@ Se você digitar um hex inválido, a ferramenta restaura as configurações orig
 | `termcolor profiles apply NOME` | Aplica um perfil salvo |
 | `termcolor profiles delete NOME` | Apaga um perfil |
 | `termcolor reset` | Reseta as configurações do próprio TermColor Manager |
-| `termcolor update` | Atualiza para a versão mais recente |
+| `termcolor update` | Atualiza para a tag de versão mais recente |
 | `termcolor version` | Mostra a versão instalada |
 | `termcolor uninstall` | Desinstala o TermColor Manager |
 | `termcolor --verbose` | Ativa logs de debug |
@@ -236,7 +245,7 @@ class MinhaFerramentaHandler(AppHandler):
 ## ⚠️ Problemas conhecidos
 
 - **Cava:** em alguns terminais (já visto no Konsole), as barras do Cava aparecem sempre vermelhas mesmo com a cor configurada corretamente. Usar o nome da cor (`green`, `blue`...) no lugar do hex costuma funcionar. A ferramenta já tenta escolher o melhor modo sozinha.
-- **Pokemon Colorscripts, Pokego, Figlet e Lolcat:** a cor é aplicada de forma uniforme (monocromática) sobre a saída desses programas.
+- **Modo arco-íris:** funciona apenas em Figlet, Lolcat, Pokemon Colorscripts e Pokego; nas demais ferramentas, use uma cor sólida.
 - **Ferramentas que leem a config só ao abrir** (Starship, Bash, Zsh, Fish...): abra um terminal novo para ver a mudança.
 
 Achou um problema? [Abra uma issue](https://github.com/Zaqv/TermColor-Manager/issues).

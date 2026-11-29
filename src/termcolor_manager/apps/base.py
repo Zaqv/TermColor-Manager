@@ -10,6 +10,7 @@ class AppHandler:
     config_paths = []
     requires_restart = False
     restart_command = None
+    supports_rainbow = False
 
     def is_installed(self):
         for binary in self.binary_names:
@@ -28,6 +29,9 @@ class AppHandler:
         return None
 
     def apply_color(self, hex_color):
+        raise NotImplementedError
+
+    def apply_rainbow(self):
         raise NotImplementedError
 
     def restore_default(self):

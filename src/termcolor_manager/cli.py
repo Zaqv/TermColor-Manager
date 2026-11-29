@@ -1,9 +1,8 @@
 import argparse
-import subprocess
 import sys
 
 from . import __version__
-from . import banner, boot, config, history, logger, paths, plugin_loader, profiles
+from . import boot, config, history, logger, plugin_loader, profiles, updates
 from .apps import registry
 from .menu import run_menu
 
@@ -14,7 +13,7 @@ def build_parser():
     parser.add_argument("--no-banner", action="store_true", help="disable banner for this run")
     subparsers = parser.add_subparsers(dest="command")
 
-    subparsers.add_parser("update", help="update termcolor manager from git repository")
+    subparsers.add_parser("update", help="update termcolor manager to the latest version tag")
     subparsers.add_parser("version", help="show current version")
     subparsers.add_parser("history", help="show recent change history")
     subparsers.add_parser("reset", help="reset configuration to defaults")
@@ -31,40 +30,27 @@ def build_parser():
     return parser
 
 
-def _pip_install(extra_args):
-    return subprocess.run(
-        [sys.executable, "-m", "pip", "install", "--user", *extra_args, "--upgrade", paths.INSTALL_DIR],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
-
-
 def cmd_update():
     logger.info("Checking for updates...")
-    result = subprocess.run(
-        ["git", "-C", paths.INSTALL_DIR, "pull"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
-    if result.returncode != 0:
-        logger.error(result.stderr.strip() or "Update failed")
-        logger.failed("Could not update TermColor Manager")
+    try:
+        tag = updates.latest_tag()
+    except (OSError, ValueError) as exc:
+        logger.error(f"Could not check for updates: {exc}")
         return 1
-
-    logger.success("Repository updated")
-    logger.info("Reinstalling package...")
-    install_result = _pip_install([])
-    if install_result.returncode != 0 and "externally-managed-environment" in install_result.stderr:
-        install_result = _pip_install(["--break-system-packages"])
-    if install_result.returncode != 0:
-        logger.error(install_result.stderr.strip() or "Reinstall failed")
-        logger.failed("Update did not complete")
+    if tag is None:
+        logger.error("No version tags were found")
         return 1
-
-    logger.success("TermColor Manager updated successfully")
-    return 0
+    if updates.parse_version(tag) is None:
+        logger.error(f"Could not compare versions: {tag}")
+        return 1
+    if not updates.is_newer(tag, __version__):
+        logger.success("TermColor Manager is already up to date")
+        return 0
+    try:
+        return 0 if updates.update_to_tag(tag) else 1
+    except OSError as exc:
+        logger.error(f"Could not install the new version: {exc}")
+        return 1
 
 
 def cmd_history():
@@ -148,11 +134,9 @@ def main(argv=None):
 
     cfg = config.load()
     banner_enabled = cfg.get("banner_enabled", True) and not args.no_banner
-    hex_for_banner = cfg.get("last_color")
-
-    sys.stdout.write(banner.render_banner(hex_for_banner, banner_enabled))
+    updates.check_for_updates()
     boot.run_boot_sequence()
-    run_menu()
+    run_menu(banner_enabled)
     return 0
 
 
