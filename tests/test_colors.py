@@ -1,8 +1,13 @@
-from io import BytesIO
+import re
 import unittest
+from contextlib import redirect_stdout
+from io import BytesIO, StringIO
 from unittest.mock import patch
 
-from termcolor_manager import colors, updates
+from termcolor_manager import banner, colors, updates
+from termcolor_manager.apps.cava import CavaHandler
+from termcolor_manager.apps.termcolor import TermColorHandler
+from termcolor_manager.menu import apply_to_handlers, handle_color_flow, read_color_input
 
 
 class ColorTests(unittest.TestCase):
@@ -19,6 +24,59 @@ class ColorTests(unittest.TestCase):
         for value in ("256, 0, 0", "rgb(0, 0, 1", "1, 2", "red"):
             with self.subTest(value=value):
                 self.assertIsNone(colors.normalize_color(value, "rgb"))
+
+    def test_banner_rainbow_uses_multiple_colors(self):
+        rendered = banner.render_banner(rainbow=True)
+        used_colors = {banner.ansi_color(color) for color in banner.RAINBOW_COLORS}
+        self.assertTrue(used_colors.issubset(set(re.findall(r"\033\[38;2;\d+;\d+;\d+m", rendered))))
+        self.assertIn(banner.RESET, rendered)
+
+
+class RainbowMenuTests(unittest.TestCase):
+    def test_rainbow_option_is_hidden_without_supported_selection(self):
+        output = StringIO()
+        with patch("termcolor_manager.menu.prompt", return_value="4"), redirect_stdout(output):
+            selection = read_color_input(rainbow_supported=False)
+        self.assertIsNone(selection)
+        self.assertNotIn("Rainbow", output.getvalue())
+
+    def test_rainbow_option_is_shown_for_supported_selection(self):
+        output = StringIO()
+        with patch("termcolor_manager.menu.prompt", return_value="4"), redirect_stdout(output):
+            selection = read_color_input(rainbow_supported=True)
+        self.assertEqual(selection, "rainbow")
+        self.assertIn("Rainbow", output.getvalue())
+
+    def test_termcolor_is_a_selectable_rainbow_app(self):
+        handler = TermColorHandler()
+        self.assertTrue(handler.is_installed())
+        self.assertTrue(handler.supports_rainbow)
+
+    def test_manual_cava_selection_hides_rainbow(self):
+        with patch("termcolor_manager.menu.read_color_input", return_value=None) as read_input, patch(
+            "termcolor_manager.menu.clear_screen"
+        ), patch("termcolor_manager.menu.logger.error"):
+            handle_color_flow([CavaHandler()], {})
+        read_input.assert_called_once_with(False)
+
+    def test_manual_termcolor_selection_shows_rainbow(self):
+        with patch("termcolor_manager.menu.read_color_input", return_value=None) as read_input, patch(
+            "termcolor_manager.menu.clear_screen"
+        ), patch("termcolor_manager.menu.logger.error"):
+            handle_color_flow([TermColorHandler()], {})
+        read_input.assert_called_once_with(True)
+
+    def test_rainbow_applies_to_termcolor_banner(self):
+        handler = TermColorHandler()
+        cfg = {"confirm_before_apply": False, "banner_rainbow": False}
+        output = StringIO()
+        with patch.object(handler, "apply_rainbow"), patch(
+            "termcolor_manager.menu.config.save"
+        ), patch("termcolor_manager.menu.history.add_entry"), patch(
+            "termcolor_manager.menu.progress.render"
+        ), redirect_stdout(output):
+            apply_to_handlers([handler], "rainbow", cfg)
+        self.assertTrue(cfg["banner_rainbow"])
 
 
 class UpdateTests(unittest.TestCase):

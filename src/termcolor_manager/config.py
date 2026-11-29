@@ -5,6 +5,7 @@ from . import paths
 
 DEFAULT_CONFIG = {
     "banner_enabled": True,
+    "banner_rainbow": False,
     "last_color": None,
     "verbose": False,
     "confirm_before_apply": True,

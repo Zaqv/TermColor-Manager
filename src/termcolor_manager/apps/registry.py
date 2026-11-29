@@ -15,6 +15,7 @@ from .macchina import MacchinaHandler
 from .neofetch import NeofetchHandler
 from .shell_frameworks import OhMyBashHandler, OhMyZshHandler, Powerlevel10kHandler
 from .starship import StarshipHandler
+from .termcolor import TermColorHandler
 from .tmux import TmuxHandler
 from .tty_clock import TtyClockHandler
 from .wezterm import WeztermHandler
@@ -55,6 +56,7 @@ BUILTIN_HANDLERS = [
     MacchinaHandler,
     FigletHandler,
     Powerlevel10kHandler,
+    TermColorHandler,
     OhMyZshHandler,
     OhMyBashHandler,
     HyfetchHandler,

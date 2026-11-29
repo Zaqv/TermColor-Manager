@@ -15,20 +15,22 @@ def prompt(text):
     return input()
 
 
-def read_color_input():
-    sys.stdout.write(
-        "Choose a color type:\n"
-        "[1] Preset color\n"
-        "[2] Hex code\n"
-        "[3] RGB code\n"
-        "[4] Rainbow (supported apps only)\n"
-        "[R] Restore defaults\n"
-    )
+def read_color_input(rainbow_supported=False):
+    options = [
+        "Choose a color type:",
+        "[1] Preset color",
+        "[2] Hex code",
+        "[3] RGB code",
+    ]
+    if rainbow_supported:
+        options.append("[4] Rainbow")
+    options.append("[R] Restore defaults")
+    sys.stdout.write("\n".join(options) + "\n")
     choice = prompt("> ").strip().lower()
 
     if choice in ("r", "reset", "restore", "default"):
         return "reset"
-    if choice == "4":
+    if choice == "4" and rainbow_supported:
         return "rainbow"
     if choice == "1":
         for index, (name, _) in enumerate(colors.PRESETS, start=1):
@@ -50,8 +52,8 @@ def confirm(text):
     return answer in ("y", "yes", "s", "sim")
 
 
-def show_main_menu(hex_color=None, banner_enabled=True):
-    sys.stdout.write(banner.render_banner(hex_color, banner_enabled))
+def show_main_menu(hex_color=None, banner_enabled=True, banner_rainbow=False):
+    sys.stdout.write(banner.render_banner(hex_color, banner_enabled, banner_rainbow))
     lines = [
         "[1] Apply to all installed tools",
         "[2] Choose manually",
@@ -94,7 +96,10 @@ def apply_to_handlers(handlers, hex_color, cfg):
             if not handler.supports_rainbow:
                 logger.warn(f"Rainbow mode is not supported by {handler.display_name}; skipped")
         if not applicable_handlers:
-            logger.warn("Rainbow mode is supported by Figlet, Lolcat, Pokemon Colorscripts, and Pokego")
+            logger.warn(
+                "Rainbow mode is supported by Figlet, Lolcat, Pokemon Colorscripts, Pokego, "
+                "and the TermColor Manager banner"
+            )
             return
 
     if cfg.get("confirm_before_apply", True):
@@ -131,9 +136,13 @@ def apply_to_handlers(handlers, hex_color, cfg):
             history.add_entry(handler.name, "rainbow" if rainbow_mode else hex_color, "failed")
         progress.render(current, total, handler.display_name)
 
-    if not rainbow_mode:
+    if rainbow_mode:
+        if any(handler.name == "termcolor-manager" for handler in applicable_handlers):
+            cfg["banner_rainbow"] = True
+    else:
         cfg["last_color"] = hex_color
-        config.save(cfg)
+        cfg["banner_rainbow"] = False
+    config.save(cfg)
 
     sys.stdout.write(
         "\n================================\n"
@@ -143,7 +152,7 @@ def apply_to_handlers(handlers, hex_color, cfg):
     )
 
 
-def restore_defaults(handlers):
+def restore_defaults(handlers, cfg=None):
     if not handlers:
         logger.warn("No tools to restore")
         return
@@ -151,6 +160,8 @@ def restore_defaults(handlers):
     for handler in handlers:
         if handler.is_installed():
             handler.restore_default()
+    if cfg is not None and any(handler.name == "termcolor-manager" for handler in handlers):
+        cfg.update(config.load())
     logger.success("Settings restored.")
 
 
@@ -165,11 +176,12 @@ def offer_save_profile(hex_color, handlers):
 
 
 def handle_color_flow(handlers_scope, cfg):
-    hex_color = read_color_input()
+    rainbow_supported = any(handler.supports_rainbow for handler in handlers_scope)
+    hex_color = read_color_input(rainbow_supported)
     clear_screen()
 
     if hex_color == "reset":
-        restore_defaults(handlers_scope)
+        restore_defaults(handlers_scope, cfg)
         return
 
     if hex_color is None:
@@ -186,7 +198,11 @@ def run_menu(banner_enabled=True):
 
     while True:
         clear_screen()
-        choice = show_main_menu(cfg.get("last_color"), banner_enabled)
+        choice = show_main_menu(
+            cfg.get("last_color"),
+            banner_enabled,
+            cfg.get("banner_rainbow", False),
+        )
         clear_screen()
 
         if choice == "0":
@@ -212,7 +228,7 @@ def run_menu(banner_enabled=True):
         elif choice == "3":
             names = ", ".join(handler.display_name for handler in detected)
             if confirm(f"Restore default settings for: {names}?"):
-                restore_defaults(detected)
+                restore_defaults(detected, cfg)
         else:
             logger.warn("Invalid option")
 
