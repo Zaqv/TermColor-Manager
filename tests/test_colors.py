@@ -3,6 +3,7 @@ import unittest
 from contextlib import redirect_stdout
 from io import BytesIO, StringIO
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from termcolor_manager import banner, colors, config, updates
@@ -176,6 +177,55 @@ class ColorMenuTests(unittest.TestCase):
                 loaded = config.load()
             self.assertNotIn("banner_rainbow", loaded)
             self.assertNotIn("banner_rainbow", config_file.read_text(encoding="utf-8"))
+
+
+class CavaTests(unittest.TestCase):
+    def apply_with_version(self, version, reload_result):
+        temporary_directory = tempfile.TemporaryDirectory()
+        config_path = Path(temporary_directory.name) / "config"
+        config_path.write_text("[color]\nforeground = red\n", encoding="utf-8")
+        handler = CavaHandler()
+        patches = (
+            patch.object(handler, "existing_config_path", return_value=str(config_path)),
+            patch("termcolor_manager.apps.cava.get_cava_version", return_value=version),
+            patch("termcolor_manager.apps.cava.backup.backup_file"),
+            patch("termcolor_manager.apps.cava.system.run_command", return_value=reload_result),
+        )
+        return temporary_directory, config_path, handler, patches
+
+    def test_supported_cava_gets_exact_hex_and_live_color_reload(self):
+        temp_dir, config_path, handler, patches = self.apply_with_version(
+            (0, 10, 4), SimpleNamespace(returncode=0)
+        )
+        with temp_dir, patches[0], patches[1], patches[2], patches[3] as run:
+            self.assertTrue(handler.apply_color("50c878"))
+
+            import configparser
+
+            parser = configparser.ConfigParser(interpolation=None)
+            parser.read(config_path)
+            self.assertEqual(parser["color"]["foreground"], "'#50c878'")
+            self.assertEqual(parser["color"]["gradient"], "0")
+            self.assertEqual(parser["output"]["method"], "noncurses")
+            run.assert_called_once_with(["pkill", "-USR2", "-x", "cava"])
+
+    def test_older_cava_uses_supported_named_color_not_hex(self):
+        temp_dir, config_path, handler, patches = self.apply_with_version(
+            (0, 8, 2), SimpleNamespace(returncode=1)
+        )
+        with temp_dir, patches[0], patches[1], patches[2], patches[3], patch(
+            "termcolor_manager.apps.cava.system.can_change_terminal_colors",
+            return_value=True,
+        ) as can_change:
+            self.assertTrue(handler.apply_color("50c878"))
+
+            import configparser
+
+            parser = configparser.ConfigParser(interpolation=None)
+            parser.read(config_path)
+            self.assertEqual(parser["color"]["foreground"], "green")
+            self.assertEqual(parser["output"]["method"], "ncurses")
+            can_change.assert_not_called()
 
 
 class UpdateTests(unittest.TestCase):
