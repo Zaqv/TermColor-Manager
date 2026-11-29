@@ -5,6 +5,7 @@ import sys
 from . import __version__
 from . import boot, config, history, logger, plugin_loader, profiles, updates
 from .apps import registry
+from .apps.wrappers import remove_legacy_rainbow_wrappers
 from .menu import run_menu
 
 
@@ -148,6 +149,7 @@ def main(argv=None):
 
     cfg = config.load()
     banner_enabled = cfg.get("banner_enabled", True) and not args.no_banner
+    remove_legacy_rainbow_wrappers()
     boot.run_boot_sequence()
     run_menu(banner_enabled)
     return 0

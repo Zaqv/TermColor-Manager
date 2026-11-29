@@ -1,16 +1,21 @@
-import re
-import subprocess
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from io import BytesIO, StringIO
+from pathlib import Path
 from unittest.mock import patch
 
-from termcolor_manager import banner, colors, updates
+from termcolor_manager import banner, colors, config, updates
 from termcolor_manager.apps.cava import CavaHandler
 from termcolor_manager.apps.termcolor import TermColorHandler
-from termcolor_manager.apps.wrappers import LolcatHandler, _rainbow_wrapper
+from termcolor_manager.apps.wrappers import remove_legacy_rainbow_wrappers
 from termcolor_manager.cli import main
-from termcolor_manager.menu import apply_to_handlers, handle_color_flow, read_color_input
+from termcolor_manager.menu import (
+    apply_to_handlers,
+    handle_color_flow,
+    read_color_input,
+    show_color_preview,
+)
 
 
 class ColorTests(unittest.TestCase):
@@ -28,101 +33,93 @@ class ColorTests(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertIsNone(colors.normalize_color(value, "rgb"))
 
-    def test_banner_rainbow_uses_multiple_colors(self):
-        rendered = banner.render_banner(rainbow=True)
-        used_colors = {banner.ansi_color(color) for color in banner.RAINBOW_COLORS}
-        self.assertTrue(used_colors.issubset(set(re.findall(r"\033\[38;2;\d+;\d+;\d+m", rendered))))
-        self.assertIn(banner.RESET, rendered)
-
-    def test_banner_rainbow_animates_through_multiple_frames(self):
+    def test_color_preview_shows_swatch_hex_and_rgb(self):
         output = StringIO()
-        with patch("termcolor_manager.banner.time.sleep"), redirect_stdout(output):
-            banner.animate_banner(frame_count=3)
-        frames = output.getvalue().split("\033[H\033[2J")[1:]
-        self.assertEqual(len(frames), 3)
-        self.assertEqual(len(set(frames)), 3)
+        with redirect_stdout(output):
+            show_color_preview("ff0080")
+        rendered = output.getvalue()
+        self.assertIn("████████", rendered)
+        self.assertIn("#ff0080", rendered)
+        self.assertIn("RGB 255, 0, 128", rendered)
+        self.assertIn(banner.ansi_color("ff0080"), rendered)
 
 
-class RainbowMenuTests(unittest.TestCase):
-    def test_rainbow_option_is_hidden_without_supported_selection(self):
+class ColorMenuTests(unittest.TestCase):
+    def test_menu_has_no_rainbow_option(self):
         output = StringIO()
         with patch("termcolor_manager.menu.prompt", return_value="4"), redirect_stdout(output):
-            selection = read_color_input(rainbow_supported=False)
+            selection = read_color_input()
         self.assertIsNone(selection)
-        self.assertNotIn("Rainbow", output.getvalue())
+        self.assertNotIn("rainbow", output.getvalue().lower())
 
-    def test_rainbow_option_is_shown_for_supported_selection(self):
-        output = StringIO()
-        with patch("termcolor_manager.menu.prompt", return_value="4"), redirect_stdout(output):
-            selection = read_color_input(rainbow_supported=True)
-        self.assertEqual(selection, "rainbow")
-        self.assertIn("Animated rainbow", output.getvalue())
-
-    def test_supported_shell_wrapper_animates_only_in_interactive_terminal(self):
-        wrapper = _rainbow_wrapper("figlet")
-        self.assertIn('if [ ! -t 1 ]', wrapper)
-        self.assertIn('for frame in 0 1 2 3 4 5', wrapper)
-        self.assertIn('awk -v shift="$frame"', wrapper)
-        result = subprocess.run(
-            ["bash", "-n"],
-            input=wrapper,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-
-    def test_lolcat_uses_its_native_animation_mode(self):
-        with patch("termcolor_manager.apps.wrappers._inject_all") as inject:
-            LolcatHandler().apply_rainbow()
-        self.assertIn("--animate", inject.call_args.args[0])
-
-    def test_termcolor_is_a_selectable_rainbow_app(self):
-        handler = TermColorHandler()
-        self.assertTrue(handler.is_installed())
-        self.assertTrue(handler.supports_rainbow)
-
-    def test_manual_cava_selection_hides_rainbow(self):
-        with patch("termcolor_manager.menu.read_color_input", return_value=None) as read_input, patch(
+    def test_color_preview_is_shown_before_apply(self):
+        calls = []
+        with patch("termcolor_manager.menu.read_color_input", return_value="ff0080"), patch(
             "termcolor_manager.menu.clear_screen"
-        ), patch("termcolor_manager.menu.logger.error"):
-            handle_color_flow([CavaHandler()], {})
-        read_input.assert_called_once_with(False)
-
-    def test_manual_termcolor_selection_shows_rainbow(self):
-        with patch("termcolor_manager.menu.read_color_input", return_value=None) as read_input, patch(
-            "termcolor_manager.menu.clear_screen"
-        ), patch("termcolor_manager.menu.logger.error"):
+        ), patch(
+            "termcolor_manager.menu.show_color_preview",
+            side_effect=lambda color: calls.append(("preview", color)),
+        ), patch(
+            "termcolor_manager.menu.apply_to_handlers",
+            side_effect=lambda handlers, color, cfg: calls.append(("apply", color)),
+        ), patch("termcolor_manager.menu.offer_save_profile"):
             handle_color_flow([TermColorHandler()], {})
-        read_input.assert_called_once_with(True)
+        self.assertEqual(calls, [("preview", "ff0080"), ("apply", "ff0080")])
 
-    def test_rainbow_applies_to_termcolor_banner(self):
-        handler = TermColorHandler()
-        cfg = {"confirm_before_apply": False, "banner_rainbow": False}
-        output = StringIO()
-        with patch.object(handler, "apply_rainbow"), patch(
-            "termcolor_manager.menu.config.save"
-        ), patch("termcolor_manager.menu.history.add_entry"), patch(
-            "termcolor_manager.menu.progress.render"
-        ), redirect_stdout(output):
-            apply_to_handlers([handler], "rainbow", cfg)
-        self.assertTrue(cfg["banner_rainbow"])
+    def test_legacy_rainbow_wrapper_is_removed_but_solid_wrapper_is_kept(self):
+        rainbow_config = (
+            "# >>> termcolor-manager start >>>\n"
+            "figlet() { command figlet \"$@\" | awk 'colors[0]=31; "
+            "colors[1]=33; colors[2]=32; colors[3]=36; colors[4]=34; colors[5]=35;'; }\n"
+            "# <<< termcolor-manager end <<<\n"
+        )
+        solid_config = (
+            "# >>> termcolor-manager start >>>\n"
+            "figlet() { command figlet \"$@\" | printf '\\033[38;2;1;2;3m'; }\n"
+            "# <<< termcolor-manager end <<<\n"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            bashrc = Path(directory) / ".bashrc"
+            zshrc = Path(directory) / ".zshrc"
+            bashrc.write_text(rainbow_config, encoding="utf-8")
+            zshrc.write_text(solid_config, encoding="utf-8")
+            with patch(
+                "termcolor_manager.apps.wrappers.RC_FILES",
+                (str(bashrc), str(zshrc)),
+            ):
+                self.assertEqual(remove_legacy_rainbow_wrappers(), 1)
+            self.assertNotIn("termcolor-manager start", bashrc.read_text(encoding="utf-8"))
+            self.assertEqual(zshrc.read_text(encoding="utf-8"), solid_config)
 
-    def test_coloring_other_app_does_not_change_termcolor_banner(self):
+    def test_termcolor_is_a_selectable_color_target(self):
+        self.assertTrue(TermColorHandler().is_installed())
+
+    def test_coloring_other_app_does_not_change_termcolor_banner_color(self):
         handler = CavaHandler()
-        cfg = {"confirm_before_apply": False, "banner_rainbow": True, "last_color": "123456"}
+        cfg = {"confirm_before_apply": False, "last_color": "123456"}
         output = StringIO()
         with patch.object(handler, "is_installed", return_value=True), patch.object(
             handler, "apply_color"
-        ), patch(
-            "termcolor_manager.menu.config.save"
-        ) as save_config, patch(
+        ), patch("termcolor_manager.menu.config.save") as save_config, patch(
             "termcolor_manager.menu.history.add_entry"
         ), patch("termcolor_manager.menu.progress.render"), redirect_stdout(output):
             apply_to_handlers([handler], "abcdef", cfg)
-        self.assertTrue(cfg["banner_rainbow"])
         self.assertEqual(cfg["last_color"], "123456")
         save_config.assert_not_called()
+
+    def test_old_rainbow_banner_setting_is_removed_from_config(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config_file = Path(directory) / "config.json"
+            config_file.write_text(
+                '{"banner_rainbow": true, "last_color": "123456"}',
+                encoding="utf-8",
+            )
+            with patch.object(config.paths, "CONFIG_FILE", str(config_file)), patch.object(
+                config.paths, "ensure_directories"
+            ):
+                loaded = config.load()
+            self.assertNotIn("banner_rainbow", loaded)
+            self.assertNotIn("banner_rainbow", config_file.read_text(encoding="utf-8"))
 
 
 class UpdateTests(unittest.TestCase):
@@ -141,10 +138,10 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(updates.check_for_updates())
 
     @patch("termcolor_manager.updates.update_to_tag", return_value=True)
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.1.5")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.1.6")
     def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_called_once_with("v1.1.5")
+        update_to_tag.assert_called_once_with("v1.1.6")
 
 
 class RestartTests(unittest.TestCase):

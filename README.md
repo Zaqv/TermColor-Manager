@@ -65,9 +65,9 @@ Ele é escrito em Python puro, **sem nenhuma dependência externa**, e foca em L
 | 🔌 | **Plugins** | Adicione suporte a novas ferramentas soltando um arquivo `.py` |
 | 🔄 | **Atualização fácil** | `termcolor update` e pronto |
 | 🔄 | **Atualização automática** | Verifica tags novas ao iniciar e reinicia o processo para abrir a versão atualizada |
-| 🌈 | **Arco-íris animado** | Opção aparece apenas para apps com suporte; o banner do TermColor também anima |
+| 👁️ | **Prévia de cor** | Veja uma amostra colorida, o código hex e os valores RGB antes de aplicar |
 | 🧼 | **Interface limpa** | A tela é limpa a cada escolha, com logs `[INFO]` `[SUCCESS]` `[ERROR]` e barra de progresso |
-| 🌈 | **Banner dinâmico** | O banner muda para a cor que você escolheu |
+| 🎨 | **Banner dinâmico** | O banner muda para a cor que você escolheu |
 
 ## 📦 Instalação
 
@@ -125,16 +125,14 @@ Ao rodar `termcolor`, o programa verifica atualizações, mostra o banner, a ani
 
 | Opção | O que faz |
 | :-: | --- |
-| `1` | Permite escolher preset, hex, RGB ou arco-íris animado, conforme os apps selecionados |
+| `1` | Permite escolher preset, hex ou RGB; mostra uma prévia antes de aplicar |
 | `2` | Mostra a lista de ferramentas detectadas para você escolher quais alterar |
 | `3` | Restaura as configurações originais a partir dos backups |
 | `0` | Sai |
 
 Hex aceita `#RRGGBB` ou `RRGGBB`. RGB aceita `R, G, B` ou `rgb(R, G, B)`, com cada componente entre 0 e 255. Uma entrada inválida não altera as configurações.
 
-O modo arco-íris animado só aparece quando a seleção inclui Figlet, Lolcat, Pokemon Colorscripts, Pokego ou **TermColor Manager (banner)**. Em uma seleção manual sem esses apps, a opção não é exibida. Lolcat usa a animação nativa; os outros utilitários compatíveis mostram a saída com cores animadas no Bash/Zsh.
-
-Escolha **TermColor Manager (banner)** na seleção manual para alterar o banner do próprio aplicativo. Ele aceita cores sólidas e arco-íris animado; a escolha persiste entre execuções.
+Após escolher uma cor, o programa exibe uma amostra colorida com os valores hex e RGB antes de aplicá-la. Escolha **TermColor Manager (banner)** na seleção manual para alterar a cor do banner do próprio aplicativo.
 
 ## 💻 Comandos
 

@@ -5,7 +5,6 @@ from . import paths
 
 DEFAULT_CONFIG = {
     "banner_enabled": True,
-    "banner_rainbow": False,
     "last_color": None,
     "verbose": False,
     "confirm_before_apply": True,
@@ -22,6 +21,9 @@ def load():
             data = json.load(handle)
         merged = dict(DEFAULT_CONFIG)
         merged.update(data)
+        if "banner_rainbow" in merged:
+            merged.pop("banner_rainbow")
+            save(merged)
         return merged
     except (json.JSONDecodeError, OSError):
         save(DEFAULT_CONFIG)

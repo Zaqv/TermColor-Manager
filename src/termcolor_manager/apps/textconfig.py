@@ -62,3 +62,18 @@ def remove_block(file_path, start_marker=START_MARKER, end_marker=END_MARKER):
     with open(file_path, "w", encoding="utf-8") as handle:
         handle.write(before + after)
     return True
+
+
+def remove_block_if_contains(file_path, required_text):
+    file_path = os.path.expanduser(file_path)
+    if not os.path.isfile(file_path):
+        return False
+    with open(file_path, "r", encoding="utf-8") as handle:
+        existing = handle.read()
+    if START_MARKER not in existing or END_MARKER not in existing:
+        return False
+    _, _, remainder = existing.partition(START_MARKER)
+    block, separator, _ = remainder.partition(END_MARKER)
+    if not separator or required_text not in block:
+        return False
+    return remove_block(file_path)

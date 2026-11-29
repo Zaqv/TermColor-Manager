@@ -83,3 +83,10 @@ def preset_hex(index):
     if not 0 <= index < len(PRESETS):
         return None
     return rgb_to_hex(*PRESETS[index][1])
+
+
+def render_preview(hex_color):
+    normalized = banner.normalize_hex(hex_color)
+    red, green, blue = banner.hex_to_rgb(normalized)
+    swatch = f"{banner.ansi_color(normalized)}  ████████  {banner.RESET}"
+    return f"Color preview: {swatch} #{normalized} (RGB {red}, {green}, {blue})\n"
