@@ -23,7 +23,7 @@ def read_color_input(rainbow_supported=False):
         "[3] RGB code",
     ]
     if rainbow_supported:
-        options.append("[4] Rainbow")
+        options.append("[4] Animated rainbow")
     options.append("[R] Restore defaults")
     sys.stdout.write("\n".join(options) + "\n")
     choice = prompt("> ").strip().lower()
@@ -53,7 +53,10 @@ def confirm(text):
 
 
 def show_main_menu(hex_color=None, banner_enabled=True, banner_rainbow=False):
-    sys.stdout.write(banner.render_banner(hex_color, banner_enabled, banner_rainbow))
+    if banner_enabled and banner_rainbow:
+        banner.animate_banner()
+    else:
+        sys.stdout.write(banner.render_banner(hex_color, banner_enabled))
     lines = [
         "[1] Apply to all installed tools",
         "[2] Choose manually",
@@ -136,13 +139,16 @@ def apply_to_handlers(handlers, hex_color, cfg):
             history.add_entry(handler.name, "rainbow" if rainbow_mode else hex_color, "failed")
         progress.render(current, total, handler.display_name)
 
-    if rainbow_mode:
-        if any(handler.name == "termcolor-manager" for handler in applicable_handlers):
+    termcolor_selected = any(
+        handler.name == "termcolor-manager" for handler in applicable_handlers
+    )
+    if termcolor_selected:
+        if rainbow_mode:
             cfg["banner_rainbow"] = True
-    else:
-        cfg["last_color"] = hex_color
-        cfg["banner_rainbow"] = False
-    config.save(cfg)
+        else:
+            cfg["last_color"] = hex_color
+            cfg["banner_rainbow"] = False
+        config.save(cfg)
 
     sys.stdout.write(
         "\n================================\n"

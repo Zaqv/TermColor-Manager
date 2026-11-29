@@ -23,9 +23,26 @@ def _solid_wrapper(command, hex_color):
 def _rainbow_wrapper(command):
     return (
         f"{command}() {{\n"
-        f'    command {command} "$@" | awk \'colors[0]=31; colors[1]=33; colors[2]=32; '
-        f'colors[3]=36; colors[4]=34; colors[5]=35; '
-        f'{{ printf "\\033[%dm%s\\033[0m\\n", colors[(NR-1)%6], $0 }}\'\n'
+        "    local output status frame\n"
+        f'    output="$(command {command} "$@")"\n'
+        "    status=$?\n"
+        '    if [ "$status" -ne 0 ]; then return "$status"; fi\n'
+        '    if [ ! -t 1 ]; then\n'
+        '        printf "%s\\n" "$output" | awk -v shift=0 \'colors[0]=31; colors[1]=33; '
+        'colors[2]=32; colors[3]=36; colors[4]=34; colors[5]=35; '
+        '{ for (i=1; i<=length($0); i++) printf "\\033[%dm%s", colors[(i-1+shift)%6], substr($0,i,1); '
+        'printf "\\033[0m\\n" }\'\n'
+        "        return 0\n"
+        "    fi\n"
+        '    printf "\\033[s"\n'
+        "    for frame in 0 1 2 3 4 5; do\n"
+        '        printf "\\033[u\\033[J"\n'
+        '        printf "%s\\n" "$output" | awk -v shift="$frame" \'colors[0]=31; colors[1]=33; '
+        'colors[2]=32; colors[3]=36; colors[4]=34; colors[5]=35; '
+        '{ for (i=1; i<=length($0); i++) printf "\\033[%dm%s", colors[(i-1+shift)%6], substr($0,i,1); '
+        'printf "\\033[0m\\n" }\'\n'
+        "        sleep 0.08\n"
+        "    done\n"
         "}"
     )
 
@@ -47,7 +64,7 @@ class LolcatHandler(AppHandler):
         return True
 
     def apply_rainbow(self):
-        _inject_all('lolcat() {\n    command lolcat "$@"\n}')
+        _inject_all('lolcat() {\n    command lolcat --animate "$@"\n}')
         return True
 
 

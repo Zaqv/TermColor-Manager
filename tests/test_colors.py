@@ -1,4 +1,5 @@
 import re
+import subprocess
 import unittest
 from contextlib import redirect_stdout
 from io import BytesIO, StringIO
@@ -7,6 +8,7 @@ from unittest.mock import patch
 from termcolor_manager import banner, colors, updates
 from termcolor_manager.apps.cava import CavaHandler
 from termcolor_manager.apps.termcolor import TermColorHandler
+from termcolor_manager.apps.wrappers import LolcatHandler, _rainbow_wrapper
 from termcolor_manager.cli import main
 from termcolor_manager.menu import apply_to_handlers, handle_color_flow, read_color_input
 
@@ -32,6 +34,14 @@ class ColorTests(unittest.TestCase):
         self.assertTrue(used_colors.issubset(set(re.findall(r"\033\[38;2;\d+;\d+;\d+m", rendered))))
         self.assertIn(banner.RESET, rendered)
 
+    def test_banner_rainbow_animates_through_multiple_frames(self):
+        output = StringIO()
+        with patch("termcolor_manager.banner.time.sleep"), redirect_stdout(output):
+            banner.animate_banner(frame_count=3)
+        frames = output.getvalue().split("\033[H\033[2J")[1:]
+        self.assertEqual(len(frames), 3)
+        self.assertEqual(len(set(frames)), 3)
+
 
 class RainbowMenuTests(unittest.TestCase):
     def test_rainbow_option_is_hidden_without_supported_selection(self):
@@ -46,7 +56,26 @@ class RainbowMenuTests(unittest.TestCase):
         with patch("termcolor_manager.menu.prompt", return_value="4"), redirect_stdout(output):
             selection = read_color_input(rainbow_supported=True)
         self.assertEqual(selection, "rainbow")
-        self.assertIn("Rainbow", output.getvalue())
+        self.assertIn("Animated rainbow", output.getvalue())
+
+    def test_supported_shell_wrapper_animates_only_in_interactive_terminal(self):
+        wrapper = _rainbow_wrapper("figlet")
+        self.assertIn('if [ ! -t 1 ]', wrapper)
+        self.assertIn('for frame in 0 1 2 3 4 5', wrapper)
+        self.assertIn('awk -v shift="$frame"', wrapper)
+        result = subprocess.run(
+            ["bash", "-n"],
+            input=wrapper,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_lolcat_uses_its_native_animation_mode(self):
+        with patch("termcolor_manager.apps.wrappers._inject_all") as inject:
+            LolcatHandler().apply_rainbow()
+        self.assertIn("--animate", inject.call_args.args[0])
 
     def test_termcolor_is_a_selectable_rainbow_app(self):
         handler = TermColorHandler()
@@ -79,6 +108,22 @@ class RainbowMenuTests(unittest.TestCase):
             apply_to_handlers([handler], "rainbow", cfg)
         self.assertTrue(cfg["banner_rainbow"])
 
+    def test_coloring_other_app_does_not_change_termcolor_banner(self):
+        handler = CavaHandler()
+        cfg = {"confirm_before_apply": False, "banner_rainbow": True, "last_color": "123456"}
+        output = StringIO()
+        with patch.object(handler, "is_installed", return_value=True), patch.object(
+            handler, "apply_color"
+        ), patch(
+            "termcolor_manager.menu.config.save"
+        ) as save_config, patch(
+            "termcolor_manager.menu.history.add_entry"
+        ), patch("termcolor_manager.menu.progress.render"), redirect_stdout(output):
+            apply_to_handlers([handler], "abcdef", cfg)
+        self.assertTrue(cfg["banner_rainbow"])
+        self.assertEqual(cfg["last_color"], "123456")
+        save_config.assert_not_called()
+
 
 class UpdateTests(unittest.TestCase):
     def test_versions_are_compared_numerically(self):
@@ -96,10 +141,10 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(updates.check_for_updates())
 
     @patch("termcolor_manager.updates.update_to_tag", return_value=True)
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.1.4")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.1.5")
     def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_called_once_with("v1.1.4")
+        update_to_tag.assert_called_once_with("v1.1.5")
 
 
 class RestartTests(unittest.TestCase):

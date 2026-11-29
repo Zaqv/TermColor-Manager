@@ -65,7 +65,7 @@ Ele é escrito em Python puro, **sem nenhuma dependência externa**, e foca em L
 | 🔌 | **Plugins** | Adicione suporte a novas ferramentas soltando um arquivo `.py` |
 | 🔄 | **Atualização fácil** | `termcolor update` e pronto |
 | 🔄 | **Atualização automática** | Verifica tags novas ao iniciar e reinicia o processo para abrir a versão atualizada |
-| 🌈 | **Modo arco-íris** | Opção aparece apenas quando a seleção inclui um app compatível; também colore o banner do TermColor |
+| 🌈 | **Arco-íris animado** | Opção aparece apenas para apps com suporte; o banner do TermColor também anima |
 | 🧼 | **Interface limpa** | A tela é limpa a cada escolha, com logs `[INFO]` `[SUCCESS]` `[ERROR]` e barra de progresso |
 | 🌈 | **Banner dinâmico** | O banner muda para a cor que você escolheu |
 
@@ -125,16 +125,16 @@ Ao rodar `termcolor`, o programa verifica atualizações, mostra o banner, a ani
 
 | Opção | O que faz |
 | :-: | --- |
-| `1` | Permite escolher preset, hex, RGB ou arco-íris, conforme os apps selecionados |
+| `1` | Permite escolher preset, hex, RGB ou arco-íris animado, conforme os apps selecionados |
 | `2` | Mostra a lista de ferramentas detectadas para você escolher quais alterar |
 | `3` | Restaura as configurações originais a partir dos backups |
 | `0` | Sai |
 
 Hex aceita `#RRGGBB` ou `RRGGBB`. RGB aceita `R, G, B` ou `rgb(R, G, B)`, com cada componente entre 0 e 255. Uma entrada inválida não altera as configurações.
 
-O modo arco-íris só aparece quando a seleção inclui Figlet, Lolcat, Pokemon Colorscripts, Pokego ou **TermColor Manager (banner)**. Em uma seleção manual sem esses apps, a opção não é exibida. Para Lolcat, a saída colorida nativa é preservada; para os demais utilitários compatíveis, são instalados wrappers no Bash/Zsh.
+O modo arco-íris animado só aparece quando a seleção inclui Figlet, Lolcat, Pokemon Colorscripts, Pokego ou **TermColor Manager (banner)**. Em uma seleção manual sem esses apps, a opção não é exibida. Lolcat usa a animação nativa; os outros utilitários compatíveis mostram a saída com cores animadas no Bash/Zsh.
 
-Escolha **TermColor Manager (banner)** na seleção manual para alterar o banner do próprio aplicativo. Ele aceita cores sólidas e arco-íris; a escolha persiste entre execuções.
+Escolha **TermColor Manager (banner)** na seleção manual para alterar o banner do próprio aplicativo. Ele aceita cores sólidas e arco-íris animado; a escolha persiste entre execuções.
 
 ## 💻 Comandos
 
@@ -249,7 +249,7 @@ class MinhaFerramentaHandler(AppHandler):
 ## ⚠️ Problemas conhecidos
 
 - **Cava:** em alguns terminais (já visto no Konsole), as barras do Cava aparecem sempre vermelhas mesmo com a cor configurada corretamente. Usar o nome da cor (`green`, `blue`...) no lugar do hex costuma funcionar. A ferramenta já tenta escolher o melhor modo sozinha.
-- **Modo arco-íris:** funciona em Figlet, Lolcat, Pokemon Colorscripts, Pokego e no banner do TermColor Manager. A opção fica oculta quando nenhum app compatível foi selecionado.
+- **Arco-íris animado:** funciona em Figlet, Lolcat, Pokemon Colorscripts, Pokego e no banner do TermColor Manager. A opção fica oculta quando nenhum app compatível foi selecionado.
 - **Ferramentas que leem a config só ao abrir** (Starship, Bash, Zsh, Fish...): abra um terminal novo para ver a mudança.
 
 Achou um problema? [Abra uma issue](https://github.com/Zaqv/TermColor-Manager/issues).

@@ -1,4 +1,6 @@
 import re
+import sys
+import time
 
 RESET = "\033[0m"
 
@@ -42,12 +44,12 @@ def ansi_color(hex_value):
     return f"\033[38;2;{r};{g};{b}m"
 
 
-def render_banner(hex_value=None, enabled=True, rainbow=False):
+def render_banner(hex_value=None, enabled=True, rainbow=False, rainbow_offset=0):
     if not enabled:
         return ""
     if rainbow:
         lines = []
-        offset = 0
+        offset = rainbow_offset
         for line in BANNER_LINES:
             colored_line = []
             for character in line:
@@ -59,3 +61,12 @@ def render_banner(hex_value=None, enabled=True, rainbow=False):
     color = ansi_color(hex_value or DEFAULT_HEX)
     lines = [f"{color}{line}{RESET}" for line in BANNER_LINES]
     return "\n".join(lines) + "\n"
+
+
+def animate_banner(frame_count=6, frame_delay=0.08):
+    for frame in range(frame_count):
+        sys.stdout.write("\033[H\033[2J")
+        sys.stdout.write(render_banner(rainbow=True, rainbow_offset=frame))
+        sys.stdout.flush()
+        if frame + 1 < frame_count:
+            time.sleep(frame_delay)
