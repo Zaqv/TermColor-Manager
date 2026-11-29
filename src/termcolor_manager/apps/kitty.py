@@ -11,6 +11,7 @@ class KittyHandler(AppHandler):
     display_name = "Kitty"
     binary_names = ["kitty"]
     config_paths = ["~/.config/kitty/kitty.conf"]
+    reload_command = ["kitten", "@", "load-config"]
 
     def apply_color(self, hex_color):
         value = f"#{banner.normalize_hex(hex_color)}"
@@ -31,4 +32,5 @@ class KittyHandler(AppHandler):
 
         with open(config_path, "w", encoding="utf-8") as handle:
             handle.write(content)
+        self.try_reload()
         return True

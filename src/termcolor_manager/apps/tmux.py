@@ -11,8 +11,7 @@ class TmuxHandler(AppHandler):
     display_name = "Tmux"
     binary_names = ["tmux"]
     config_paths = ["~/.tmux.conf"]
-    requires_restart = True
-    restart_command = ["tmux", "source-file", os.path.expanduser("~/.tmux.conf")]
+    reload_command = ["tmux", "source-file", os.path.expanduser("~/.tmux.conf")]
 
     def apply_color(self, hex_color):
         value = f"#{banner.normalize_hex(hex_color)}"
@@ -34,5 +33,5 @@ class TmuxHandler(AppHandler):
         with open(config_path, "w", encoding="utf-8") as handle:
             handle.write(content)
 
-        self.try_restart()
+        self.try_reload()
         return True

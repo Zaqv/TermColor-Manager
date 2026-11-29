@@ -2,7 +2,7 @@ import configparser
 import os
 import re
 
-from .. import backup, banner, logger, system
+from .. import backup, banner, system
 from .base import AppHandler
 
 NAMED_COLORS = {
@@ -63,6 +63,7 @@ class CavaHandler(AppHandler):
     display_name = "Cava"
     binary_names = ["cava"]
     config_paths = ["~/.config/cava/config"]
+    reload_command = ["pkill", "-USR2", "-x", "cava"]
 
     def apply_color(self, hex_color):
         version = get_cava_version()
@@ -100,13 +101,5 @@ class CavaHandler(AppHandler):
         with open(config_path, "w", encoding="utf-8") as handle:
             parser.write(handle)
 
-        result = system.run_command(["pkill", "-USR2", "-x", "cava"])
-        if result is None:
-            logger.warn("Cava color was saved; restart Cava to apply it")
-        elif result.returncode == 0:
-            logger.success("Cava colors reloaded")
-        elif result.returncode == 1:
-            logger.info("Cava is not running; the color will apply when it starts")
-        else:
-            logger.warn("Cava color was saved, but its running process could not reload it")
+        self.try_reload()
         return True

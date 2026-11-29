@@ -29,8 +29,7 @@ class BtopHandler(AppHandler):
     display_name = "Btop"
     binary_names = ["btop"]
     config_paths = ["~/.config/btop/btop.conf"]
-    requires_restart = True
-    restart_command = ["pkill", "-USR2", "btop"]
+    reload_command = ["pkill", "-USR2", "-x", "btop"]
 
     def apply_color(self, hex_color):
         hex_value = f"#{banner.normalize_hex(hex_color)}"
@@ -55,5 +54,5 @@ class BtopHandler(AppHandler):
         with open(config_path, "w", encoding="utf-8") as handle:
             handle.write(conf)
 
-        self.try_restart()
+        self.try_reload()
         return True

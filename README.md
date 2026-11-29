@@ -38,6 +38,7 @@
 - [Como usar](#-como-usar)
 - [Comandos](#-comandos)
 - [Ferramentas suportadas](#-ferramentas-suportadas)
+- [Resultados de testes](#-resultados-de-testes-kde-neon)
 - [Backup e restauração](#-backup-e-restauração)
 - [Desinstalar](#-desinstalar)
 - [Plugins e novas ferramentas](#-plugins-e-novas-ferramentas)
@@ -184,6 +185,33 @@ TermColor Manager (banner) — altera a cor do banner do próprio aplicativo
 
 </details>
 
+## 🧪 Resultados de testes (KDE neon)
+
+Resultados relatados pelo usuário. "Parcial" e "não funcionou" indicam que ainda falta diagnosticar/retestar; não são garantia de compatibilidade geral. Repositórios oficiais estão ligados quando disponíveis.
+
+| Ferramenta | Resultado relatado |
+| --- | --- |
+| [Btop](https://github.com/aristocratos/btop) | Funcionou |
+| [Konsole](https://invent.kde.org/utilities/konsole) | Funcionou bem |
+| [Tmux](https://github.com/tmux/tmux) | Funcionou |
+| [Bash](https://www.gnu.org/software/bash/) | Funcionou perfeitamente |
+| [TermColor Manager](https://github.com/Zaqv/TermColor-Manager) | Banner funcionou |
+| [Cava](https://github.com/karlstav/cava) | Foi relatado vermelho fixo; correção implementada, aguardando reteste |
+| [Kitty](https://github.com/kovidgoyal/kitty) | Parcial: a cor mudou, mas não como esperado |
+| [Foot](https://codeberg.org/dnkl/foot) | Parcial: comportamento relatado parecido com Kitty |
+| [Neofetch](https://github.com/dylanaraps/neofetch) | Testado; não funcionou. Falta o erro/resultado detalhado para reproduzir |
+| [tty-clock](https://github.com/xorg62/tty-clock) | Testado; não funcionou. Falta o erro/resultado detalhado para reproduzir |
+| [Zsh](https://www.zsh.org/) | Inconclusivo: o assistente de primeira execução foi abortado |
+| [Lolcat](https://github.com/busyloop/lolcat) | Inconclusivo: confirmar se o gradiente foi aplicado como esperado |
+| [Bat](https://github.com/sharkdp/bat) | O comando `bat` encontrado era o BAT do Bacula, não o utilitário sharkdp/bat; a detecção foi corrigida |
+| [cpufetch](https://github.com/Dr-Noob/cpufetch) | Falhou com 12 valores de cor em vez dos 15 esperados; correção feita, aguardando reteste |
+| [macchina](https://github.com/Macchina-CLI/macchina) | Testado; não funcionou. Falta o erro/resultado detalhado para reproduzir |
+| [FIGlet](https://github.com/cmatsuoka/figlet) | Testado; não funcionou. Falta o erro/resultado detalhado para reproduzir |
+| [Powerlevel10k](https://github.com/romkatv/powerlevel10k) | Testado; não funcionou. Falta o erro/resultado detalhado para reproduzir |
+| [Hyfetch](https://github.com/hykilpikonna/hyfetch) | Hyfetch 1.4.11 não aceita presets personalizados. A configuração anterior foi restaurada; a correção evita gravar configuração incompatível. Retestar após atualizar o Hyfetch |
+
+Não testados porque a instalação não foi concluída: Fastfetch, Starship, Alacritty, WezTerm, Ghostty, Fish, Yazi, Glow, Onefetch, Oh My Zsh, Oh My Bash, Pipes.sh, Pokemon Colorscripts e Pokego.
+
 ## 💾 Backup e restauração
 
 Antes de alterar qualquer arquivo, uma cópia é salva em:
@@ -193,6 +221,8 @@ Antes de alterar qualquer arquivo, uma cópia é salva em:
 ```
 
 A opção **Restore default** do menu usa o backup mais recente de cada ferramenta.
+
+No menu, escolha se quer restaurar **todas as ferramentas detectadas** ou **selecionar manualmente** quais restaurar.
 
 Os dados do programa ficam em `~/.config/termcolor-manager/` (configuração, histórico, perfis e plugins).
 
@@ -248,9 +278,10 @@ class MinhaFerramentaHandler(AppHandler):
 
 ## ⚠️ Problemas conhecidos
 
-- **Cava:** em alguns terminais (já visto no Konsole), as barras do Cava aparecem sempre vermelhas mesmo com a cor configurada corretamente. Usar o nome da cor (`green`, `blue`...) no lugar do hex costuma funcionar. A ferramenta já tenta escolher o melhor modo sozinha.
-- **Arco-íris animado:** funciona em Figlet, Lolcat, Pokemon Colorscripts, Pokego e no banner do TermColor Manager. A opção fica oculta quando nenhum app compatível foi selecionado.
-- **Ferramentas que leem a config só ao abrir** (Starship, Bash, Zsh, Fish...): abra um terminal novo para ver a mudança.
+- **Cava:** salva a cor e pede ao processo aberto para recarregar. A correção de cor está aguardando reteste no KDE neon.
+- **Reload ao vivo:** Cava, Btop, Tmux e Kitty têm tentativas de reload específicas; WezTerm observa alterações no arquivo e recarrega automaticamente. Outros programas leem a configuração ao iniciar ou executar; não é seguro reiniciar automaticamente terminais e shells em uso. Bash/Zsh/Fish não podem recarregar o shell pai a partir de um processo filho.
+- **Hyfetch antigo:** versões anteriores a 2.0.0 não suportam presets de cor personalizados; o TermColor deixa de sobrescrever a configuração nessas versões.
+- **Zsh:** na primeira execução, responda `0` no assistente `zsh-newuser-install` para criar `~/.zshrc`, ou execute `touch ~/.zshrc`, depois abra o Zsh novamente.
 
 Achou um problema? [Abra uma issue](https://github.com/Zaqv/TermColor-Manager/issues).
 

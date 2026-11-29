@@ -93,7 +93,7 @@ class CpufetchHandler(AppHandler):
     def apply_color(self, hex_color):
         r, g, b = banner.hex_to_rgb(hex_color)
         rgb = f"{r},{g},{b}"
-        _inject_all(f"alias cpufetch='cpufetch --color {rgb}:{rgb}:{rgb}:{rgb}'")
+        _inject_all(f"alias cpufetch='cpufetch --color {rgb}:{rgb}:{rgb}:{rgb}:{rgb}'")
         return True
 
 

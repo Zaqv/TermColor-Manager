@@ -264,6 +264,27 @@ def restore_defaults(handlers, cfg=None):
     logger.success("Settings restored.")
 
 
+def restore_selection(detected, cfg):
+    scope = select_option(
+        "Restore defaults",
+        ("All installed supported tools", "Choose tools manually", "Cancel"),
+    )
+    if scope == 0:
+        selected = detected
+    elif scope == 1:
+        selected = manual_selection(detected)
+    else:
+        return
+
+    if not selected:
+        logger.warn("No tools selected")
+        return
+
+    names = ", ".join(handler.display_name for handler in selected)
+    if confirm(f"Restore default settings for: {names}?"):
+        restore_defaults(selected, cfg)
+
+
 def offer_save_profile(hex_color, handlers):
     if not confirm("Save this as a color profile?"):
         return
@@ -325,9 +346,7 @@ def run_menu(banner_enabled=True):
             else:
                 handle_color_flow(selected, cfg)
         elif choice == "3":
-            names = ", ".join(handler.display_name for handler in detected)
-            if confirm(f"Restore default settings for: {names}?"):
-                restore_defaults(detected, cfg)
+            restore_selection(detected, cfg)
         else:
             logger.warn("Invalid option")
 

@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -7,14 +8,20 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from termcolor_manager import banner, colors, config, updates
+from termcolor_manager.apps.bat import BatHandler
+from termcolor_manager.apps.btop import BtopHandler
 from termcolor_manager.apps.cava import CavaHandler
+from termcolor_manager.apps.hyfetch import HyfetchHandler
+from termcolor_manager.apps.kitty import KittyHandler
 from termcolor_manager.apps.termcolor import TermColorHandler
-from termcolor_manager.apps.wrappers import remove_legacy_rainbow_wrappers
+from termcolor_manager.apps.tmux import TmuxHandler
+from termcolor_manager.apps.wrappers import CpufetchHandler, remove_legacy_rainbow_wrappers
 from termcolor_manager.cli import main
 from termcolor_manager.menu import (
     apply_to_handlers,
     handle_color_flow,
     read_color_input,
+    restore_selection,
     select_preset,
     show_main_menu,
     show_color_preview,
@@ -123,6 +130,24 @@ class ColorMenuTests(unittest.TestCase):
                     handle_color_flow([TermColorHandler()], {})
                 self.assertEqual(save_profile.called, should_offer_profile)
 
+    def test_restore_menu_allows_manual_app_selection(self):
+        handler = TermColorHandler()
+        with patch("termcolor_manager.menu.select_option", return_value=1), patch(
+            "termcolor_manager.menu.manual_selection", return_value=[handler]
+        ), patch("termcolor_manager.menu.confirm", return_value=True), patch(
+            "termcolor_manager.menu.restore_defaults"
+        ) as restore:
+            restore_selection([handler, CavaHandler()], {})
+        restore.assert_called_once_with([handler], {})
+
+    def test_restore_menu_can_restore_all_detected_apps(self):
+        handlers = [TermColorHandler(), CavaHandler()]
+        with patch("termcolor_manager.menu.select_option", return_value=0), patch(
+            "termcolor_manager.menu.confirm", return_value=True
+        ), patch("termcolor_manager.menu.restore_defaults") as restore:
+            restore_selection(handlers, {})
+        restore.assert_called_once_with(handlers, {})
+
     def test_legacy_rainbow_wrapper_is_removed_but_solid_wrapper_is_kept(self):
         rainbow_config = (
             "# >>> termcolor-manager start >>>\n"
@@ -228,6 +253,75 @@ class CavaTests(unittest.TestCase):
             can_change.assert_not_called()
 
 
+class IntegrationBugTests(unittest.TestCase):
+    def test_reloadable_apps_use_their_safe_reload_commands(self):
+        handlers = (CavaHandler(), BtopHandler(), TmuxHandler(), KittyHandler())
+        for handler in handlers:
+            with self.subTest(app=handler.name), patch(
+                "termcolor_manager.apps.base.system.run_command",
+                return_value=SimpleNamespace(returncode=0),
+            ) as run_command:
+                self.assertTrue(handler.try_reload())
+                run_command.assert_called_once_with(handler.reload_command)
+
+    def test_cpufetch_alias_provides_all_fifteen_rgb_components(self):
+        with patch("termcolor_manager.apps.wrappers._inject_all") as inject:
+            CpufetchHandler().apply_color("50c878")
+        alias = inject.call_args.args[0]
+        self.assertIn("80,200,120:80,200,120:80,200,120:80,200,120:80,200,120", alias)
+
+    def test_bat_handler_rejects_bacula_binary(self):
+        handler = BatHandler()
+        with patch("termcolor_manager.apps.bat.system.is_installed", side_effect=lambda name: name == "bat"), patch(
+            "termcolor_manager.apps.bat.system.run_command",
+            return_value=SimpleNamespace(returncode=0, stdout="BAT Bacula Administration Tool", stderr=""),
+        ):
+            self.assertIsNone(handler.bat_binary())
+
+    def test_bat_handler_accepts_sharkdp_version_output(self):
+        handler = BatHandler()
+        with patch("termcolor_manager.apps.bat.system.is_installed", side_effect=lambda name: name == "batcat"), patch(
+            "termcolor_manager.apps.bat.system.run_command",
+            return_value=SimpleNamespace(returncode=0, stdout="bat 0.24.0", stderr=""),
+        ):
+            self.assertEqual(handler.bat_binary(), "batcat")
+
+    def test_hyfetch_1411_is_not_overwritten_with_unsupported_preset(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / "hyfetch.json"
+            original = '{"preset": "rainbow", "mode": "rgb"}'
+            config_path.write_text(original, encoding="utf-8")
+            handler = HyfetchHandler()
+            with patch.object(handler, "existing_config_path", return_value=str(config_path)), patch(
+                "termcolor_manager.apps.hyfetch.hyfetch_version", return_value=(1, 4, 11)
+            ), patch("termcolor_manager.apps.hyfetch.backup.backup_file") as backup_file:
+                with self.assertRaisesRegex(RuntimeError, "not changed"):
+                    handler.apply_color("50c878")
+            self.assertEqual(config_path.read_text(encoding="utf-8"), original)
+            backup_file.assert_not_called()
+
+    def test_supported_hyfetch_uses_custom_presets_schema(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / "hyfetch.json"
+            config_path.write_text(
+                json.dumps({"preset": "rainbow", "mode": "rgb", "colors": ["#fff"]}),
+                encoding="utf-8",
+            )
+            handler = HyfetchHandler()
+            with patch.object(handler, "existing_config_path", return_value=str(config_path)), patch(
+                "termcolor_manager.apps.hyfetch.hyfetch_version", return_value=(2, 1, 1)
+            ), patch("termcolor_manager.apps.hyfetch.backup.backup_file"):
+                self.assertTrue(handler.apply_color("50c878"))
+
+            data = json.loads(config_path.read_text(encoding="utf-8"))
+            self.assertEqual(data["preset"], "termcolor-manager")
+            self.assertEqual(
+                data["custom_presets"]["termcolor-manager"],
+                ["#50c878"] * 6,
+            )
+            self.assertNotIn("colors", data)
+
+
 class UpdateTests(unittest.TestCase):
     def test_versions_are_compared_numerically(self):
         self.assertTrue(updates.is_newer("v1.10.0", "1.9.9"))
@@ -244,10 +338,10 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(updates.check_for_updates())
 
     @patch("termcolor_manager.updates.update_to_tag", return_value=True)
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.3.2")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.4.1")
     def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_called_once_with("v1.3.2")
+        update_to_tag.assert_called_once_with("v1.4.1")
 
 
 class RestartTests(unittest.TestCase):
