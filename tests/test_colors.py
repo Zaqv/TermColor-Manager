@@ -7,6 +7,7 @@ from unittest.mock import patch
 from termcolor_manager import banner, colors, updates
 from termcolor_manager.apps.cava import CavaHandler
 from termcolor_manager.apps.termcolor import TermColorHandler
+from termcolor_manager.cli import main
 from termcolor_manager.menu import apply_to_handlers, handle_color_flow, read_color_input
 
 
@@ -90,11 +91,41 @@ class UpdateTests(unittest.TestCase):
         with patch("termcolor_manager.updates.urlopen", return_value=response):
             self.assertEqual(updates.latest_tag(), "1.10.0")
 
-    @patch("termcolor_manager.updates.update_to_tag")
     @patch("termcolor_manager.updates.latest_tag", return_value="v1.1.0")
-    def test_auto_update_skips_when_no_new_tag(self, latest_tag, update_to_tag):
+    def test_auto_update_skips_when_no_new_tag(self, latest_tag):
+        self.assertFalse(updates.check_for_updates())
+
+    @patch("termcolor_manager.updates.update_to_tag", return_value=True)
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.1.4")
+    def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_not_called()
+        update_to_tag.assert_called_once_with("v1.1.4")
+
+
+class RestartTests(unittest.TestCase):
+    @patch("termcolor_manager.cli.os.execv")
+    @patch("termcolor_manager.cli.updates.check_for_updates", return_value=True)
+    @patch("termcolor_manager.cli.plugin_loader.load_plugins")
+    def test_main_reexecutes_updated_package_with_original_arguments(
+        self, load_plugins, check_for_updates, execv
+    ):
+        with patch("termcolor_manager.cli.sys.argv", ["termcolor", "--no-banner"]):
+            self.assertEqual(main(), 0)
+        executable = __import__("sys").executable
+        execv.assert_called_once_with(
+            executable,
+            [executable, "-m", "termcolor_manager", "--no-banner"],
+        )
+
+    @patch("termcolor_manager.cli.os.execv", side_effect=OSError("restart failed"))
+    @patch("termcolor_manager.cli.updates.check_for_updates", return_value=True)
+    @patch("termcolor_manager.cli.plugin_loader.load_plugins")
+    @patch("termcolor_manager.cli.logger.error")
+    def test_main_reports_restart_failure(
+        self, log_error, load_plugins, check_for_updates, execv
+    ):
+        self.assertEqual(main([]), 1)
+        log_error.assert_called_once()
 
 
 if __name__ == "__main__":

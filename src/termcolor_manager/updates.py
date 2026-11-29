@@ -109,7 +109,7 @@ def check_for_updates():
     current = parse_version(__version__)
     if latest is None or current is None or _version_key(latest) <= _version_key(current):
         logger.info("TermColor Manager is up to date")
-        return True
+        return False
 
     logger.info(f"New version found: {tag}")
     try:

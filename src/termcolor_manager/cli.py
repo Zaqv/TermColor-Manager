@@ -1,4 +1,5 @@
 import argparse
+import os
 import sys
 
 from . import __version__
@@ -132,9 +133,21 @@ def main(argv=None):
             restore=True if args.restore else (False if args.yes else None),
         )
 
+    if updates.check_for_updates():
+        logger.info("Restarting with the updated version...")
+        restart_args = sys.argv[1:] if argv is None else argv
+        try:
+            os.execv(
+                sys.executable,
+                [sys.executable, "-m", "termcolor_manager", *restart_args],
+            )
+        except OSError as exc:
+            logger.error(f"Could not restart with the updated version: {exc}")
+            return 1
+        return 0
+
     cfg = config.load()
     banner_enabled = cfg.get("banner_enabled", True) and not args.no_banner
-    updates.check_for_updates()
     boot.run_boot_sequence()
     run_menu(banner_enabled)
     return 0

@@ -64,7 +64,7 @@ Ele é escrito em Python puro, **sem nenhuma dependência externa**, e foca em L
 | 📁 | **Perfis de cores** | Salve combinações e reaplique depois com um comando |
 | 🔌 | **Plugins** | Adicione suporte a novas ferramentas soltando um arquivo `.py` |
 | 🔄 | **Atualização fácil** | `termcolor update` e pronto |
-| 🔄 | **Atualização automática** | Verifica tags novas ao iniciar e continua normalmente se estiver atualizado ou sem rede |
+| 🔄 | **Atualização automática** | Verifica tags novas ao iniciar e reinicia o processo para abrir a versão atualizada |
 | 🌈 | **Modo arco-íris** | Opção aparece apenas quando a seleção inclui um app compatível; também colore o banner do TermColor |
 | 🧼 | **Interface limpa** | A tela é limpa a cada escolha, com logs `[INFO]` `[SUCCESS]` `[ERROR]` e barra de progresso |
 | 🌈 | **Banner dinâmico** | O banner muda para a cor que você escolheu |
