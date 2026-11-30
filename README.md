@@ -26,13 +26,15 @@ Escolha entre presets ou informe uma cor em HEX/RGB. O TermColor Manager encontr
 
 ## Navegação
 
-[Visão geral](#visão-geral) · [Instalação](#instalação) · [Primeiros passos](#primeiros-passos) · [Ferramentas](#ferramentas-integradas) · [Comandos](#comandos) · [Backup e restauração](#backup-e-restauração) · [Extensões](#extensoes) · [Desinstalação](#desinstalação)
+[Visão geral](#visao-geral) · [Instalação](#instalacao) · [Primeiros passos](#primeiros-passos) · [Ferramentas](#ferramentas-integradas) · [Comandos](#comandos) · [Backup e restauração](#backup-e-restauracao) · [Extensões](#extensoes) · [Desinstalação](#desinstalacao)
 
-## Visão geral
+<a id="visao-geral"></a>
+
+## 🎨 Visão geral
 
 O **TermColor Manager** é uma ferramenta para Linux que personaliza as cores de aplicativos de terminal e ferramentas TUI em um só lugar. Funciona em distribuições como Ubuntu, KDE neon, Linux Mint, Arch e Fedora.
 
-### O que ele oferece
+### ✨ O que ele oferece
 
 | Recurso | Como funciona |
 | --- | --- |
@@ -46,9 +48,11 @@ O **TermColor Manager** é uma ferramenta para Linux que personaliza as cores de
 
 O programa é escrito em Python e não exige dependências Python externas.
 
-## Instalação
+<a id="instalacao"></a>
 
-### Instalação rápida
+## 📦 Instalação
+
+### ⚡ Instalação rápida
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Zaqv/TermColor-Manager/main/install.sh | bash
@@ -56,7 +60,7 @@ curl -fsSL https://raw.githubusercontent.com/Zaqv/TermColor-Manager/main/install
 
 O instalador verifica `python3`, `pip3` e `git`; em sistemas com `apt`, tenta instalar os pacotes ausentes. Pode solicitar a senha de administrador caso precise instalar dependências do sistema.
 
-### Instalação manual
+### 🛠️ Instalação manual
 
 ```bash
 git clone https://github.com/Zaqv/TermColor-Manager.git
@@ -72,7 +76,9 @@ termcolor
 
 Se quiser usar o comando na sessão de terminal que já estava aberta durante a instalação, carregue o arquivo do shell uma vez (`source ~/.bashrc` no Bash ou `source ~/.zshrc` no Zsh). Isso atualiza o PATH; não é necessário reiniciar o computador.
 
-## Primeiros passos
+<a id="primeiros-passos"></a>
+
+## 🚀 Primeiros passos
 
 Execute:
 
@@ -82,7 +88,7 @@ termcolor
 
 Use as setas e Enter para navegar. Você pode aplicar a cor a todas as ferramentas detectadas, selecionar ferramentas individualmente ou restaurar as configurações anteriores.
 
-### Formatos de cor
+### 🎨 Formatos de cor
 
 No campo **RGB/HEX**, informe qualquer um dos formatos abaixo:
 
@@ -95,7 +101,9 @@ rgb(R, G, B)  Exemplo: rgb(255, 0, 128)
 
 Os valores RGB aceitam componentes entre 0 e 255. A prévia mostra a cor e pede confirmação antes da aplicação. Se a cor for digitada manualmente em HEX ou RGB, o programa também permite salvá-la como perfil.
 
-## Ferramentas integradas
+<a id="ferramentas-integradas"></a>
+
+## 🧰 Ferramentas integradas
 
 O TermColor Manager aplica configurações às ferramentas suportadas que estiverem instaladas:
 
@@ -109,11 +117,13 @@ O TermColor Manager aplica configurações às ferramentas suportadas que estive
 
 Os fetches suportados também recebem cor no logo ASCII quando a ferramenta permite. Pipes.sh usa a cor ANSI mais próxima disponível, não uma cor RGB exata.
 
-> **Pipes.sh:** novas execuções usam a cor atualizada sem precisar recarregar o shell depois que a integração já foi carregada. Uma animação que já está rodando precisa ser reiniciada.
+> **🌈 Pipes.sh:** novas execuções usam a cor atualizada sem precisar recarregar o shell depois que a integração já foi carregada. Uma animação que já está rodando precisa ser reiniciada.
 
-> **Shells e tty-clock:** depois que a integração for carregada uma vez, Bash/Zsh atualizam a cor do prompt no próximo prompt, e Bash/Zsh/Fish usam a cor atualizada nas próximas execuções do `tty-clock`. Não precisa executar `source` de novo nem reiniciar o shell. Ao ativar a integração pela primeira vez em uma sessão que já estava aberta, carregue a configuração uma vez (`source ~/.bashrc`, `source ~/.zshrc` ou `source ~/.config/fish/config.fish`); um programa externo não consegue alterar diretamente o shell que o iniciou.
+> **🐚 Shells e tty-clock:** depois que a integração for carregada uma vez, Bash/Zsh atualizam a cor do prompt no próximo prompt, e Bash/Zsh/Fish usam a cor atualizada nas próximas execuções do `tty-clock`. Não precisa executar `source` de novo nem reiniciar o shell. Ao ativar a integração pela primeira vez em uma sessão que já estava aberta, carregue a configuração uma vez (`source ~/.bashrc`, `source ~/.zshrc` ou `source ~/.config/fish/config.fish`); um programa externo não consegue alterar diretamente o shell que o iniciou.
 
-## Comandos
+<a id="comandos"></a>
+
+## ⌨️ Comandos
 
 | Comando | Ação |
 | --- | --- |
@@ -129,7 +139,9 @@ Os fetches suportados também recebem cor no logo ASCII quando a ferramenta perm
 | `termcolor --no-banner` | Oculta o banner nesta execução |
 | `termcolor --verbose` | Ativa logs detalhados |
 
-## Backup e restauração
+<a id="backup-e-restauracao"></a>
+
+## 💾 Backup e restauração
 
 Antes de modificar arquivos, o programa salva cópias em:
 
@@ -145,7 +157,7 @@ Configurações, backups, histórico, perfis e plugins ficam em `~/.config/termc
 
 <a id="extensoes"></a>
 
-## Extensões opcionais
+## 🧩 Extensões opcionais
 
 **O que são plugins?** São extensões opcionais feitas por desenvolvedores para adicionar suporte a mais ferramentas. Você não precisa instalar nem configurar plugins para usar o TermColor Manager normalmente.
 
@@ -153,7 +165,9 @@ Se quiser criar um plugin, coloque um arquivo Python que define um `AppHandler` 
 
 Para adicionar uma integração ao próprio projeto, implemente um handler baseado em `AppHandler` e registre-o em `src/termcolor_manager/apps/registry.py`.
 
-## Desinstalação
+<a id="desinstalacao"></a>
+
+## 🗑️ Desinstalação
 
 ```bash
 termcolor uninstall
@@ -173,7 +187,9 @@ Se o comando `termcolor` não estiver disponível:
 curl -fsSL https://raw.githubusercontent.com/Zaqv/TermColor-Manager/main/uninstall.sh | bash
 ```
 
-## Problemas conhecidos
+<a id="problemas-conhecidos"></a>
+
+## ⚠️ Problemas conhecidos
 
 - **Cava, Btop, Tmux e Kitty:** o aplicativo tenta recarregar a configuração quando há suporte disponível; o resultado depende da versão e da configuração local.
 - **Primeira ativação de uma integração de shell:** se o shell já estava aberto quando você aplicou a integração pela primeira vez, carregue seu arquivo de configuração uma vez. Depois disso, novas cores são lidas sem recarregar o shell.
@@ -182,7 +198,9 @@ curl -fsSL https://raw.githubusercontent.com/Zaqv/TermColor-Manager/main/uninsta
 
 Encontrou um problema? [Abra uma issue](https://github.com/Zaqv/TermColor-Manager/issues).
 
-## Licença
+<a id="licenca"></a>
+
+## 📄 Licença
 
 Distribuído sob a licença [MIT](LICENSE).
 

@@ -836,15 +836,15 @@ class UpdateTests(unittest.TestCase):
         with patch("termcolor_manager.updates.urlopen", return_value=response):
             self.assertEqual(updates.latest_tag(), "1.10.0")
 
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.4.14")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.4.15")
     def test_auto_update_skips_when_no_new_tag(self, latest_tag):
         self.assertFalse(updates.check_for_updates())
 
     @patch("termcolor_manager.updates.update_to_tag", return_value=True)
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.4.15")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.4.16")
     def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_called_once_with("v1.4.15")
+        update_to_tag.assert_called_once_with("v1.4.16")
 
 
 class RestartTests(unittest.TestCase):
