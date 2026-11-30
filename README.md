@@ -26,7 +26,7 @@ Escolha entre presets ou informe uma cor em HEX/RGB. O TermColor Manager encontr
 
 ## Navegação
 
-[Visão geral](#visao-geral) · [Instalação](#instalacao) · [Primeiros passos](#primeiros-passos) · [Ferramentas](#ferramentas-integradas) · [Comandos](#comandos) · [Backup e restauração](#backup-e-restauracao) · [Extensões](#extensoes) · [Desinstalação](#desinstalacao)
+[Visão geral](#visao-geral) · [Sistemas](#sistemas-suportados) · [Instalação](#instalacao) · [Primeiros passos](#primeiros-passos) · [Ferramentas](#ferramentas-integradas) · [Comandos](#comandos) · [Backup e restauração](#backup-e-restauracao) · [Extensões](#extensoes) · [Desinstalação](#desinstalacao)
 
 <a id="visao-geral"></a>
 
@@ -48,6 +48,23 @@ O **TermColor Manager** é uma ferramenta para Linux que personaliza as cores de
 
 O programa é escrito em Python e não exige dependências Python externas.
 
+<a id="sistemas-suportados"></a>
+
+## 🖥️ Sistemas suportados
+
+O TermColor Manager foi desenvolvido para distribuições Linux. O instalador reconhece `apt`, `dnf`, `yum`, `pacman`, `zypper` e `apk` e instala os pré-requisitos quando possível. No Gentoo, instale Python 3 com suporte a `venv`/`pip` e Git via Portage antes de executar o instalador.
+
+| Sistema | Situação |
+| --- | --- |
+| **Debian e Ubuntu** | Instalador usa `apt`; integrações aparecem conforme os aplicativos instalados. |
+| **Fedora, RHEL e derivados** | Instalador usa `dnf` ou `yum`; integrações dependem dos aplicativos disponíveis. |
+| **Arch Linux e derivados** | Instalador usa `pacman`; integrações dependem dos aplicativos disponíveis. |
+| **Gentoo** | Compatível com Python 3, `venv`/`pip` e Git; pré-requisitos são instalados pelo usuário via Portage. |
+| **openSUSE** | Instalador usa `zypper`; integrações dependem dos aplicativos disponíveis. |
+| **Alpine Linux** | Instalador usa `apk`; integrações dependem dos aplicativos disponíveis. |
+
+O instalador cria um ambiente Python isolado no diretório do usuário, evitando alterar o Python gerenciado pela distribuição. O suporte de cada integração é independente: aplicativos gráficos ou ausentes numa distribuição não serão configurados ali.
+
 <a id="instalacao"></a>
 
 ## 📦 Instalação
@@ -58,7 +75,7 @@ O programa é escrito em Python e não exige dependências Python externas.
 curl -fsSL https://raw.githubusercontent.com/Zaqv/TermColor-Manager/main/install.sh | bash
 ```
 
-O instalador verifica `python3`, `pip3` e `git`; em sistemas com `apt`, tenta instalar os pacotes ausentes. Pode solicitar a senha de administrador caso precise instalar dependências do sistema.
+O instalador verifica Python 3, Git e suporte a ambientes virtuais. Em distribuições com `apt`, `dnf`, `yum`, `pacman`, `zypper` ou `apk`, tenta instalar os pré-requisitos ausentes pelo gerenciador correspondente; isso pode pedir a senha de administrador. No Gentoo, consulte [Sistemas suportados](#sistemas-suportados) para os pré-requisitos.
 
 ### 🛠️ Instalação manual
 

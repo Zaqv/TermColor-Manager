@@ -836,15 +836,33 @@ class UpdateTests(unittest.TestCase):
         with patch("termcolor_manager.updates.urlopen", return_value=response):
             self.assertEqual(updates.latest_tag(), "1.10.0")
 
+    def test_updater_uses_venv_without_user_install_flag(self):
+        with patch("termcolor_manager.updates.sys.prefix", "/home/user/app/venv"), patch(
+            "termcolor_manager.updates.sys.base_prefix", "/usr"
+        ), patch("termcolor_manager.updates.subprocess.run") as run:
+            updates._pip_install("v1.4.16")
+
+        args = run.call_args.args[0]
+        self.assertIn("install", args)
+        self.assertNotIn("--user", args)
+
+    def test_updater_uses_user_install_for_legacy_non_venv_install(self):
+        with patch("termcolor_manager.updates.sys.prefix", "/usr"), patch(
+            "termcolor_manager.updates.sys.base_prefix", "/usr"
+        ), patch("termcolor_manager.updates.subprocess.run") as run:
+            updates._pip_install("v1.4.16")
+
+        self.assertIn("--user", run.call_args.args[0])
+
     @patch("termcolor_manager.updates.latest_tag", return_value="v1.4.15")
     def test_auto_update_skips_when_no_new_tag(self, latest_tag):
         self.assertFalse(updates.check_for_updates())
 
     @patch("termcolor_manager.updates.update_to_tag", return_value=True)
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.4.16")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.4.17")
     def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_called_once_with("v1.4.16")
+        update_to_tag.assert_called_once_with("v1.4.17")
 
 
 class RestartTests(unittest.TestCase):

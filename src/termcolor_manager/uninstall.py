@@ -9,11 +9,14 @@ from .apps import registry, textconfig
 from .apps.wrappers import remove_wrapper_blocks
 
 BLOCK_FILES = (
+    "~/.profile",
     "~/.bashrc",
     "~/.zshrc",
     "~/.config/fish/config.fish",
     "~/.p10k.zsh",
 )
+PATH_BLOCK_START = "# >>> termcolor-manager PATH >>>"
+PATH_BLOCK_END = "# <<< termcolor-manager PATH <<<"
 
 GENERATED_FILES = (
     "~/.config/btop/themes/termcolor-manager.theme",
@@ -37,6 +40,7 @@ def restore_tools():
 def clean_shell_blocks():
     for file_path in BLOCK_FILES:
         removed = textconfig.remove_block(file_path)
+        removed = textconfig.remove_block(file_path, PATH_BLOCK_START, PATH_BLOCK_END) or removed
         removed += remove_wrapper_blocks(file_path) > 0
         if removed:
             logger.success(f"Cleaned {file_path}")
@@ -81,6 +85,13 @@ def _pip_uninstall(extra_args):
 
 
 def uninstall_package():
+    launcher = os.path.expanduser("~/.local/bin/termcolor")
+    if os.path.islink(launcher):
+        target = os.path.realpath(launcher)
+        install_dir = os.path.realpath(paths.INSTALL_DIR)
+        if target.startswith(install_dir + os.sep):
+            os.remove(launcher)
+
     result = _pip_uninstall([])
     if result.returncode != 0 and "externally-managed-environment" in result.stderr:
         result = _pip_uninstall(["--break-system-packages"])
@@ -114,10 +125,9 @@ def run_uninstall(assume_yes=False, keep_data=False, restore=None):
     if not keep_data:
         remove_directory(paths.CONFIG_DIR, "configuration, backups, profiles and history")
 
-    remove_directory(paths.INSTALL_DIR, "installation directory")
-
     if not uninstall_package():
         return 1
 
+    remove_directory(paths.INSTALL_DIR, "installation directory")
     logger.success("TermColor Manager was uninstalled. Restart your terminal to finish.")
     return 0

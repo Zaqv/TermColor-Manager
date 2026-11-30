@@ -56,13 +56,15 @@ def latest_tag(timeout=3):
 
 
 def _pip_install(tag, extra_args=()):
+    install_args = ["install"]
+    if sys.prefix == sys.base_prefix:
+        install_args.append("--user")
     return subprocess.run(
         [
             sys.executable,
             "-m",
             "pip",
-            "install",
-            "--user",
+            *install_args,
             *extra_args,
             "--upgrade",
             f"git+{REPOSITORY_URL}@{tag}",
