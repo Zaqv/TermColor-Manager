@@ -1,4 +1,6 @@
 import json
+import os
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -7,20 +9,45 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from termcolor_manager import banner, colors, config, updates
+from termcolor_manager import backup, banner, colors, config, updates
 from termcolor_manager.apps.bat import BatHandler
+from termcolor_manager.apps.bash_zsh import (
+    SHELL_PROMPT_END,
+    SHELL_PROMPT_START,
+    BashHandler,
+    ZshHandler,
+)
 from termcolor_manager.apps.btop import BtopHandler
 from termcolor_manager.apps.cava import CavaHandler
-from termcolor_manager.apps.hyfetch import HyfetchHandler
+from termcolor_manager.apps.fastfetch import DEFAULT_MODULES, FastfetchHandler
 from termcolor_manager.apps.kitty import KittyHandler
+from termcolor_manager.apps.konsole import KonsoleHandler, SCHEME_NAME
+from termcolor_manager.apps.shell_frameworks import (
+    SHELL_FRAMEWORK_END,
+    SHELL_FRAMEWORK_START,
+    OhMyBashHandler,
+    OhMyZshHandler,
+)
 from termcolor_manager.apps.termcolor import TermColorHandler
+from termcolor_manager.apps.tty_clock import (
+    END_MARKER as TTY_CLOCK_END_MARKER,
+    START_MARKER as TTY_CLOCK_START_MARKER,
+    TtyClockHandler,
+)
 from termcolor_manager.apps.tmux import TmuxHandler
-from termcolor_manager.apps.wrappers import CpufetchHandler, remove_legacy_rainbow_wrappers
+from termcolor_manager.apps.wrappers import (
+    CpufetchHandler,
+    FigletHandler,
+    PipesHandler,
+    RC_FILES,
+    remove_legacy_rainbow_wrappers,
+)
 from termcolor_manager.cli import main
 from termcolor_manager.menu import (
     apply_to_handlers,
     handle_color_flow,
     read_color_input,
+    manual_selection,
     restore_selection,
     select_preset,
     show_main_menu,
@@ -80,14 +107,30 @@ class ColorTests(unittest.TestCase):
             self.assertEqual(show_main_menu(), "2")
         self.assertEqual(clear.call_count, 3)
 
+    def test_escape_from_main_menu_exits(self):
+            with patch("termcolor_manager.menu.read_key", return_value="escape"), patch(
+                "termcolor_manager.menu.clear_screen"
+            ):
+                self.assertEqual(show_main_menu(), "0")
+
 
 class ColorMenuTests(unittest.TestCase):
     def test_menu_has_no_rainbow_option(self):
         output = StringIO()
         with patch("termcolor_manager.menu.prompt", return_value="4"), redirect_stdout(output):
             selection = read_color_input()
-        self.assertIsNone(selection)
+        self.assertEqual(selection, "back")
         self.assertNotIn("rainbow", output.getvalue().lower())
+
+    def test_escape_from_color_type_menu_returns_to_main_menu(self):
+        with patch("termcolor_manager.menu.select_option", return_value=None):
+            self.assertEqual(read_color_input(), "back")
+
+    def test_escape_from_preset_list_returns_to_color_type_menu(self):
+        with patch("termcolor_manager.menu.select_option", side_effect=(0, 1)), patch(
+            "termcolor_manager.menu.select_preset", return_value=None
+        ), patch("termcolor_manager.menu.prompt", return_value="#ff0080"):
+            self.assertEqual(read_color_input(), ("ff0080", "hex"))
 
     def test_color_preview_is_shown_before_apply(self):
         calls = []
@@ -148,6 +191,20 @@ class ColorMenuTests(unittest.TestCase):
             restore_selection(handlers, {})
         restore.assert_called_once_with(handlers, {})
 
+    def test_manual_selection_returns_none_for_back_command(self):
+        with patch("termcolor_manager.menu.prompt", return_value="0"):
+            self.assertIsNone(manual_selection([TermColorHandler(), CavaHandler()]))
+
+    def test_restore_manual_selection_back_returns_to_restore_scope(self):
+        with patch(
+            "termcolor_manager.menu.select_option", side_effect=(1, 2)
+        ) as select, patch(
+            "termcolor_manager.menu.manual_selection", return_value=None
+        ), patch("termcolor_manager.menu.restore_defaults") as restore:
+            restore_selection([TermColorHandler(), CavaHandler()], {})
+        self.assertEqual(select.call_count, 2)
+        restore.assert_not_called()
+
     def test_legacy_rainbow_wrapper_is_removed_but_solid_wrapper_is_kept(self):
         rainbow_config = (
             "# >>> termcolor-manager start >>>\n"
@@ -204,6 +261,130 @@ class ColorMenuTests(unittest.TestCase):
             self.assertNotIn("banner_rainbow", config_file.read_text(encoding="utf-8"))
 
 
+class TtyClockTests(unittest.TestCase):
+    def test_purple_color_is_written_to_bash_zsh_and_fish_configs(self):
+        handler = TtyClockHandler()
+        config_paths = {
+            "bash": "/tmp/test-bashrc",
+            "zsh": "/tmp/test-zshrc",
+            "fish": "/tmp/test-fish-config",
+        }
+        with patch(
+            "termcolor_manager.apps.tty_clock.SHELL_CONFIGS", config_paths
+        ), patch(
+            "termcolor_manager.apps.tty_clock.os.path.expanduser",
+            side_effect=lambda path: path,
+        ), patch(
+            "termcolor_manager.apps.tty_clock.os.path.isfile", return_value=True
+        ), patch(
+            "termcolor_manager.apps.tty_clock.TtyClockHandler._remove_legacy_alias"
+        ), patch(
+            "termcolor_manager.apps.tty_clock.textconfig.inject_block"
+        ) as inject_block:
+            self.assertTrue(handler.apply_color("800080"))
+
+        calls = {call.args[0]: call.args[1] for call in inject_block.call_args_list}
+        self.assertIn("command tty-clock -c -C 5 \"$@\"", calls[config_paths["bash"]])
+        self.assertIn("command tty-clock -c -C 5 \"$@\"", calls[config_paths["zsh"]])
+        self.assertIn("command tty-clock -c -C 5 $argv", calls[config_paths["fish"]])
+        self.assertIn("end", calls[config_paths["fish"]])
+
+    def test_installed_fish_gets_a_config_even_when_it_does_not_exist_yet(self):
+        handler = TtyClockHandler()
+        config_paths = {
+            "bash": "/tmp/test-bashrc",
+            "zsh": "/tmp/test-zshrc",
+            "fish": "/tmp/test-fish-config",
+        }
+        with patch(
+            "termcolor_manager.apps.tty_clock.SHELL_CONFIGS", config_paths
+        ), patch(
+            "termcolor_manager.apps.tty_clock.os.path.expanduser",
+            side_effect=lambda path: path,
+        ), patch(
+            "termcolor_manager.apps.tty_clock.os.path.isfile", return_value=False
+        ), patch(
+            "termcolor_manager.apps.tty_clock.system.is_installed",
+            side_effect=lambda shell: shell == "fish",
+        ), patch(
+            "termcolor_manager.apps.tty_clock.TtyClockHandler._remove_legacy_alias"
+        ), patch(
+            "termcolor_manager.apps.tty_clock.textconfig.inject_block"
+        ) as inject_block:
+            self.assertTrue(handler.apply_color("800080"))
+
+        inject_block.assert_called_once()
+        self.assertEqual(inject_block.call_args.args[0], config_paths["fish"])
+        self.assertIn("-C 5", inject_block.call_args.args[1])
+
+    def test_restore_removes_only_tty_clock_owned_blocks(self):
+        handler = TtyClockHandler()
+        with patch(
+            "termcolor_manager.apps.tty_clock.SHELL_CONFIGS",
+            {"bash": "~/.bashrc", "fish": "~/.config/fish/config.fish"},
+        ), patch(
+            "termcolor_manager.apps.tty_clock.textconfig.remove_block"
+        ) as remove_block:
+            self.assertTrue(handler.restore_default())
+
+        self.assertEqual(remove_block.call_count, 2)
+        self.assertTrue(
+            all(
+                call.args[1:] == (TTY_CLOCK_START_MARKER, TTY_CLOCK_END_MARKER)
+                for call in remove_block.call_args_list
+            )
+        )
+
+
+class ShellIntegrationTests(unittest.TestCase):
+    def test_zsh_prompt_uses_valid_truecolor_prompt_escapes(self):
+        with patch("termcolor_manager.apps.bash_zsh.textconfig.inject_block") as inject:
+            self.assertTrue(ZshHandler().apply_color("800080"))
+        prompt = inject.call_args.args[1]
+        self.assertIn("$'%{\\e[38;2;128;0;128m%}", prompt)
+        self.assertIn("%{\\e[0m%}", prompt)
+        self.assertEqual(
+            inject.call_args.args[2:],
+            (SHELL_PROMPT_START, SHELL_PROMPT_END),
+        )
+
+    def test_bash_prompt_registers_after_oh_my_bash_theme_hook(self):
+        with patch("termcolor_manager.apps.bash_zsh.textconfig.inject_block") as inject:
+            self.assertTrue(BashHandler().apply_color("800080"))
+        block = inject.call_args.args[1]
+        self.assertIn("38;2;128;0;128m", block)
+        self.assertIn("_omb_util_add_prompt_command _termcolor_manager_prompt", block)
+        self.assertEqual(
+            inject.call_args.args[2:],
+            (SHELL_PROMPT_START, SHELL_PROMPT_END),
+        )
+
+    def test_oh_my_zsh_uses_working_zsh_prompt_instead_of_hex_foreground(self):
+        with patch.object(ZshHandler, "apply_color", return_value=True) as apply:
+            self.assertTrue(OhMyZshHandler().apply_color("800080"))
+        apply.assert_called_once_with("800080")
+
+    def test_oh_my_bash_reuses_bash_handler_and_removes_legacy_prompt_block(self):
+        with patch(
+            "termcolor_manager.apps.shell_frameworks.textconfig.remove_block",
+            return_value=True,
+        ) as remove_block, patch.object(BashHandler, "apply_color", return_value=True) as apply:
+            self.assertTrue(OhMyBashHandler().apply_color("800080"))
+        remove_block.assert_called_once_with(
+            "~/.bashrc", SHELL_FRAMEWORK_START, SHELL_FRAMEWORK_END
+        )
+        apply.assert_called_once_with("800080")
+
+    def test_oh_my_bash_restore_removes_legacy_and_current_prompt_blocks(self):
+        with patch(
+            "termcolor_manager.apps.shell_frameworks.textconfig.remove_block",
+            return_value=True,
+        ) as remove_block, patch.object(BashHandler, "restore_default", return_value=False):
+            self.assertTrue(OhMyBashHandler().restore_default())
+        remove_block.assert_called_once_with(
+            "~/.bashrc", SHELL_FRAMEWORK_START, SHELL_FRAMEWORK_END
+        )
+
 class CavaTests(unittest.TestCase):
     def apply_with_version(self, version, reload_result):
         temporary_directory = tempfile.TemporaryDirectory()
@@ -253,6 +434,105 @@ class CavaTests(unittest.TestCase):
             can_change.assert_not_called()
 
 
+class RestoreTests(unittest.TestCase):
+    def test_restore_uses_original_backup_after_multiple_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            backup_dir = Path(directory) / "backups"
+            config_path = Path(directory) / "config"
+            config_path.write_text("original\n", encoding="utf-8")
+            with patch.object(backup.paths, "BACKUP_DIR", str(backup_dir)):
+                backup.backup_file(str(config_path), "test-app")
+                config_path.write_text("first color\n", encoding="utf-8")
+                backup.backup_file(str(config_path), "test-app")
+                config_path.write_text("second color\n", encoding="utf-8")
+
+                self.assertTrue(backup.restore_file(str(config_path), "test-app"))
+
+            self.assertEqual(config_path.read_text(encoding="utf-8"), "original\n")
+
+    def test_restore_removes_config_created_by_termcolor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            backup_dir = Path(directory) / "backups"
+            config_path = Path(directory) / "config"
+            with patch.object(backup.paths, "BACKUP_DIR", str(backup_dir)):
+                backup.backup_file(str(config_path), "test-app")
+                config_path.write_text("generated color config\n", encoding="utf-8")
+
+                self.assertTrue(backup.restore_file(str(config_path), "test-app"))
+
+            self.assertFalse(config_path.exists())
+
+    def test_cava_restore_reloads_the_original_config(self):
+        with tempfile.TemporaryDirectory() as directory:
+            backup_dir = Path(directory) / "backups"
+            config_path = Path(directory) / "cava-config"
+            config_path.write_text("[color]\nforeground = red\n", encoding="utf-8")
+            handler = CavaHandler()
+            with patch.object(backup.paths, "BACKUP_DIR", str(backup_dir)), patch.object(
+                handler, "existing_config_path", return_value=str(config_path)
+            ), patch("termcolor_manager.apps.base.system.run_command", return_value=SimpleNamespace(
+                returncode=0
+            )) as run_command:
+                backup.backup_file(str(config_path), handler.name)
+                config_path.write_text("[color]\nforeground = green\n", encoding="utf-8")
+
+                self.assertTrue(handler.restore_default())
+
+            self.assertIn("foreground = red", config_path.read_text(encoding="utf-8"))
+            run_command.assert_called_once_with(handler.reload_command)
+
+    def test_cava_restore_removes_config_created_by_termcolor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            backup_dir = Path(directory) / "backups"
+            config_path = Path(directory) / ".config/cava/config"
+            handler = CavaHandler()
+            with patch.object(backup.paths, "BACKUP_DIR", str(backup_dir)), patch.object(
+                handler,
+                "existing_config_path",
+                side_effect=lambda: str(config_path) if config_path.exists() else None,
+            ), patch(
+                "termcolor_manager.apps.cava.os.path.expanduser",
+                return_value=str(config_path),
+            ), patch(
+                "termcolor_manager.apps.cava.get_cava_version",
+                return_value=(0, 10, 4),
+            ), patch("termcolor_manager.apps.base.system.run_command", return_value=SimpleNamespace(
+                returncode=1
+            )):
+                self.assertTrue(handler.apply_color("50c878"))
+                self.assertTrue(config_path.exists())
+                self.assertTrue(handler.restore_default())
+
+            self.assertFalse(config_path.exists())
+
+    def test_btop_restore_removes_its_theme_and_reloads(self):
+        with tempfile.TemporaryDirectory() as directory:
+            backup_dir = Path(directory) / "backups"
+            config_path = Path(directory) / "btop.conf"
+            config_path.write_text('color_theme = "Default"\n', encoding="utf-8")
+            theme_path = Path(directory) / ".config/btop/themes/termcolor-manager.theme"
+            theme_path.parent.mkdir(parents=True)
+            handler = BtopHandler()
+            with patch.object(backup.paths, "BACKUP_DIR", str(backup_dir)), patch.object(
+                handler, "existing_config_path", return_value=str(config_path)
+            ), patch(
+                "termcolor_manager.apps.btop.os.path.expanduser",
+                return_value=str(theme_path),
+            ), patch("termcolor_manager.apps.base.system.run_command", return_value=SimpleNamespace(
+                returncode=0
+            )) as run_command:
+                backup.backup_file(str(config_path), handler.name)
+                backup.backup_file(str(theme_path), handler.name)
+                theme_path.write_text("generated theme\n", encoding="utf-8")
+                config_path.write_text('color_theme = "termcolor-manager"\n', encoding="utf-8")
+
+                self.assertTrue(handler.restore_default())
+
+            self.assertEqual(config_path.read_text(encoding="utf-8"), 'color_theme = "Default"\n')
+            self.assertFalse(theme_path.exists())
+            run_command.assert_called_once_with(handler.reload_command)
+
+
 class IntegrationBugTests(unittest.TestCase):
     def test_reloadable_apps_use_their_safe_reload_commands(self):
         handlers = (CavaHandler(), BtopHandler(), TmuxHandler(), KittyHandler())
@@ -265,10 +545,182 @@ class IntegrationBugTests(unittest.TestCase):
                 run_command.assert_called_once_with(handler.reload_command)
 
     def test_cpufetch_alias_provides_all_fifteen_rgb_components(self):
-        with patch("termcolor_manager.apps.wrappers._inject_all") as inject:
+        with patch.object(CpufetchHandler, "inject_wrapper") as inject:
             CpufetchHandler().apply_color("50c878")
         alias = inject.call_args.args[0]
         self.assertIn("80,200,120:80,200,120:80,200,120:80,200,120:80,200,120", alias)
+
+    def test_pipes_wrapper_reads_the_latest_color_without_reloading_shell(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            rc_file = home / ".zshrc"
+            bin_dir = home / "bin"
+            bin_dir.mkdir()
+            fake_pipes = bin_dir / "pipes.sh"
+            fake_pipes.write_text("#!/bin/sh\nprintf '%s\\n' \"$*\"\n", encoding="utf-8")
+            fake_pipes.chmod(0o755)
+            with patch.dict("os.environ", {"HOME": directory}), patch(
+                "termcolor_manager.apps.wrappers.RC_FILES", (str(rc_file),)
+            ):
+                handler = PipesHandler()
+                self.assertTrue(handler.apply_color("ff0000"))
+                color_file = home / ".config" / "termcolor-manager" / "pipes.sh.color"
+                script = (
+                    f'source "{rc_file}"\n'
+                    "pipes.sh\n"
+                    f'printf "2\\n" > "{color_file}"\n'
+                    "pipes.sh\n"
+                )
+                result = subprocess.run(
+                    ["bash", "-c", script],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                    env={**os.environ, "HOME": directory, "PATH": f"{bin_dir}:{os.environ['PATH']}"},
+                )
+
+            self.assertEqual(result.stdout.splitlines(), ["-c 1 -K", "-c 2 -K"])
+
+    def test_shell_wrappers_use_separate_blocks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bashrc = Path(directory) / ".bashrc"
+            zshrc = Path(directory) / ".zshrc"
+            with patch("termcolor_manager.apps.wrappers.RC_FILES", (str(bashrc), str(zshrc))):
+                FigletHandler().apply_color("ff0000")
+                CpufetchHandler().apply_color("50c878")
+
+            for rc_file in (bashrc, zshrc):
+                content = rc_file.read_text(encoding="utf-8")
+                self.assertIn("termcolor-manager wrapper figlet start", content)
+                self.assertIn("termcolor-manager wrapper cpufetch start", content)
+
+    def test_cleanup_removes_old_pipes_wrapper_block(self):
+        with tempfile.TemporaryDirectory() as directory:
+            rc_file = Path(directory) / ".bashrc"
+            rc_file.write_text(
+                "# >>> termcolor-manager wrapper pipes.sh start >>>\n"
+                "pipes.sh() { command pipes.sh \"$@\" -c 1; }\n"
+                "# <<< termcolor-manager wrapper pipes.sh end <<<\n",
+                encoding="utf-8",
+            )
+            from termcolor_manager.apps.wrappers import remove_wrapper_blocks
+
+            self.assertEqual(remove_wrapper_blocks(str(rc_file)), 1)
+            self.assertEqual(rc_file.read_text(encoding="utf-8").strip(), "")
+
+    def test_fastfetch_creates_info_modules_and_applies_color(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / ".config" / "fastfetch" / "config.jsonc"
+            handler = FastfetchHandler()
+            with patch.dict("os.environ", {"HOME": directory}), patch(
+                "termcolor_manager.apps.fastfetch.backup.backup_file"
+            ):
+                self.assertTrue(handler.apply_color("50c878"))
+
+            data = json.loads(config_path.read_text(encoding="utf-8"))
+            self.assertEqual(data["modules"], DEFAULT_MODULES)
+            self.assertEqual(data["display"]["color"]["keys"], "#50c878")
+            self.assertEqual(data["logo"]["color"], {str(index): "#50c878" for index in range(1, 10)})
+
+    def test_fastfetch_preserves_existing_modules_and_other_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / "config.json"
+            original = {"modules": ["title", "os"], "logo": {"type": "small"}}
+            config_path.write_text(json.dumps(original), encoding="utf-8")
+            handler = FastfetchHandler()
+            handler.config_paths = [str(config_path)]
+            with patch("termcolor_manager.apps.fastfetch.backup.backup_file"):
+                handler.apply_color("50c878")
+
+            data = json.loads(config_path.read_text(encoding="utf-8"))
+            self.assertEqual(data["modules"], ["title", "os"])
+            self.assertEqual(data["logo"]["type"], "small")
+            self.assertEqual(
+                data["logo"]["color"],
+                {str(index): "#50c878" for index in range(1, 10)},
+            )
+
+    def test_fastfetch_reads_jsonc_comments_and_trailing_commas(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / "config.jsonc"
+            config_path.write_text(
+                '{\n'
+                '  // full-line comment\n'
+                '  "$schema": "https://example.test/schema//v1",\n'
+                '  "modules": ["os",], /* inline comment */\n'
+                '  "logo": {"source": "auto",},\n'
+                '}\n',
+                encoding="utf-8",
+            )
+            handler = FastfetchHandler()
+            handler.config_paths = [str(config_path)]
+            with patch("termcolor_manager.apps.fastfetch.backup.backup_file"):
+                handler.apply_color("50c878")
+
+            data = json.loads(config_path.read_text(encoding="utf-8"))
+            self.assertEqual(data["$schema"], "https://example.test/schema//v1")
+            self.assertEqual(data["modules"], ["os"])
+            self.assertEqual(data["logo"]["source"], "auto")
+            self.assertEqual(data["logo"]["color"]["1"], "#50c878")
+
+    def test_fastfetch_reports_invalid_config_without_overwriting_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / "config.json"
+            config_path.write_text("{invalid", encoding="utf-8")
+            handler = FastfetchHandler()
+            handler.config_paths = [str(config_path)]
+            with patch("termcolor_manager.apps.fastfetch.backup.backup_file"):
+                with self.assertRaisesRegex(ValueError, "not valid JSON/JSONC"):
+                    handler.apply_color("50c878")
+
+            self.assertEqual(config_path.read_text(encoding="utf-8"), "{invalid")
+
+    def test_konsole_restore_returns_original_profile_and_scheme(self):
+        with tempfile.TemporaryDirectory() as directory:
+            konsole_dir = Path(directory) / ".local" / "share" / "konsole"
+            konsole_dir.mkdir(parents=True)
+            profile_path = konsole_dir / "Shell.profile"
+            original_profile = "[General]\nName=Shell\n[Appearance]\nColorScheme=Breeze\n"
+            profile_path.write_text(original_profile, encoding="utf-8")
+            scheme_path = konsole_dir / f"{SCHEME_NAME}.colorscheme"
+            original_scheme = "[General]\nDescription=Existing custom scheme\n"
+            scheme_path.write_text(original_scheme, encoding="utf-8")
+            backup_dir = Path(directory) / ".config" / "termcolor-manager" / "backups"
+
+            with patch.dict("os.environ", {"HOME": directory}), patch(
+                "termcolor_manager.backup.paths.BACKUP_DIR", str(backup_dir)
+            ):
+                handler = KonsoleHandler()
+                handler.apply_color("ffff00")
+                handler.apply_color("ff0000")
+                self.assertIn("ColorScheme=TermColorManager", profile_path.read_text(encoding="utf-8"))
+                self.assertIn("255,0,0", scheme_path.read_text(encoding="utf-8"))
+
+                self.assertTrue(handler.restore_default())
+
+            self.assertEqual(profile_path.read_text(encoding="utf-8"), original_profile)
+            self.assertEqual(scheme_path.read_text(encoding="utf-8"), original_scheme)
+
+    def test_konsole_restore_without_profile_backup_removes_generated_scheme(self):
+        with tempfile.TemporaryDirectory() as directory:
+            konsole_dir = Path(directory) / ".local" / "share" / "konsole"
+            konsole_dir.mkdir(parents=True)
+            profile_path = konsole_dir / "Shell.profile"
+            profile_path.write_text(
+                "[General]\nName=Shell\n[Appearance]\nColorScheme=TermColorManager\n",
+                encoding="utf-8",
+            )
+            scheme_path = konsole_dir / f"{SCHEME_NAME}.colorscheme"
+            scheme_path.write_text("[General]\nDescription=TermColor Manager\n", encoding="utf-8")
+
+            with patch.dict("os.environ", {"HOME": directory}), patch(
+                "termcolor_manager.backup.restore_file", return_value=False
+            ):
+                self.assertTrue(KonsoleHandler().restore_default())
+
+            profile = profile_path.read_text(encoding="utf-8")
+            self.assertNotIn("ColorScheme=TermColorManager", profile)
+            self.assertFalse(scheme_path.exists())
 
     def test_bat_handler_rejects_bacula_binary(self):
         handler = BatHandler()
@@ -286,42 +738,6 @@ class IntegrationBugTests(unittest.TestCase):
         ):
             self.assertEqual(handler.bat_binary(), "batcat")
 
-    def test_hyfetch_1411_is_not_overwritten_with_unsupported_preset(self):
-        with tempfile.TemporaryDirectory() as directory:
-            config_path = Path(directory) / "hyfetch.json"
-            original = '{"preset": "rainbow", "mode": "rgb"}'
-            config_path.write_text(original, encoding="utf-8")
-            handler = HyfetchHandler()
-            with patch.object(handler, "existing_config_path", return_value=str(config_path)), patch(
-                "termcolor_manager.apps.hyfetch.hyfetch_version", return_value=(1, 4, 11)
-            ), patch("termcolor_manager.apps.hyfetch.backup.backup_file") as backup_file:
-                with self.assertRaisesRegex(RuntimeError, "not changed"):
-                    handler.apply_color("50c878")
-            self.assertEqual(config_path.read_text(encoding="utf-8"), original)
-            backup_file.assert_not_called()
-
-    def test_supported_hyfetch_uses_custom_presets_schema(self):
-        with tempfile.TemporaryDirectory() as directory:
-            config_path = Path(directory) / "hyfetch.json"
-            config_path.write_text(
-                json.dumps({"preset": "rainbow", "mode": "rgb", "colors": ["#fff"]}),
-                encoding="utf-8",
-            )
-            handler = HyfetchHandler()
-            with patch.object(handler, "existing_config_path", return_value=str(config_path)), patch(
-                "termcolor_manager.apps.hyfetch.hyfetch_version", return_value=(2, 1, 1)
-            ), patch("termcolor_manager.apps.hyfetch.backup.backup_file"):
-                self.assertTrue(handler.apply_color("50c878"))
-
-            data = json.loads(config_path.read_text(encoding="utf-8"))
-            self.assertEqual(data["preset"], "termcolor-manager")
-            self.assertEqual(
-                data["custom_presets"]["termcolor-manager"],
-                ["#50c878"] * 6,
-            )
-            self.assertNotIn("colors", data)
-
-
 class UpdateTests(unittest.TestCase):
     def test_versions_are_compared_numerically(self):
         self.assertTrue(updates.is_newer("v1.10.0", "1.9.9"))
@@ -333,15 +749,15 @@ class UpdateTests(unittest.TestCase):
         with patch("termcolor_manager.updates.urlopen", return_value=response):
             self.assertEqual(updates.latest_tag(), "1.10.0")
 
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.1.0")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.4.13")
     def test_auto_update_skips_when_no_new_tag(self, latest_tag):
         self.assertFalse(updates.check_for_updates())
 
     @patch("termcolor_manager.updates.update_to_tag", return_value=True)
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.4.1")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.4.14")
     def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_called_once_with("v1.4.1")
+        update_to_tag.assert_called_once_with("v1.4.14")
 
 
 class RestartTests(unittest.TestCase):

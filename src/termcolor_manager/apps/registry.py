@@ -6,9 +6,6 @@ from .cava import CavaHandler
 from .fastfetch import FastfetchHandler
 from .fish import FishHandler
 from .foot import FootHandler
-from .ghostty import GhosttyHandler
-from .glow import GlowHandler
-from .hyfetch import HyfetchHandler
 from .kitty import KittyHandler
 from .konsole import KonsoleHandler
 from .macchina import MacchinaHandler
@@ -23,12 +20,8 @@ from .wrappers import (
     CpufetchHandler,
     FigletHandler,
     LolcatHandler,
-    OnefetchHandler,
     PipesHandler,
-    PokegoHandler,
-    PokemonColorscriptsHandler,
 )
-from .yazi import YaziHandler
 
 BUILTIN_HANDLERS = [
     FastfetchHandler,
@@ -42,27 +35,20 @@ BUILTIN_HANDLERS = [
     FootHandler,
     KonsoleHandler,
     WeztermHandler,
-    GhosttyHandler,
     TmuxHandler,
     FishHandler,
     BashHandler,
     ZshHandler,
     LolcatHandler,
     BatHandler,
-    YaziHandler,
-    GlowHandler,
     CpufetchHandler,
-    OnefetchHandler,
     MacchinaHandler,
     FigletHandler,
     Powerlevel10kHandler,
     TermColorHandler,
     OhMyZshHandler,
     OhMyBashHandler,
-    HyfetchHandler,
     PipesHandler,
-    PokemonColorscriptsHandler,
-    PokegoHandler,
 ]
 
 _plugin_handlers = []

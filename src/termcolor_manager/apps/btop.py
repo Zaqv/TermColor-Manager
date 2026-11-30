@@ -35,7 +35,9 @@ class BtopHandler(AppHandler):
         hex_value = f"#{banner.normalize_hex(hex_color)}"
         themes_dir = os.path.expanduser("~/.config/btop/themes")
         os.makedirs(themes_dir, exist_ok=True)
-        with open(os.path.join(themes_dir, f"{THEME_NAME}.theme"), "w", encoding="utf-8") as handle:
+        theme_path = os.path.join(themes_dir, f"{THEME_NAME}.theme")
+        backup.backup_file(theme_path, self.name)
+        with open(theme_path, "w", encoding="utf-8") as handle:
             handle.write(THEME_TEMPLATE.replace("HEX_VALUE", hex_value))
 
         line = f'color_theme = "{THEME_NAME}"'
@@ -43,6 +45,7 @@ class BtopHandler(AppHandler):
         if config_path is None:
             config_path = os.path.expanduser("~/.config/btop/btop.conf")
             os.makedirs(os.path.dirname(config_path), exist_ok=True)
+            backup.backup_file(config_path, self.name)
             conf = ""
         else:
             backup.backup_file(config_path, self.name)
@@ -55,4 +58,16 @@ class BtopHandler(AppHandler):
             handle.write(conf)
 
         self.try_reload()
+        return True
+
+    def restore_default(self):
+        restored = super().restore_default()
+        if not restored:
+            return False
+
+        theme_path = os.path.expanduser(
+            f"~/.config/btop/themes/{THEME_NAME}.theme"
+        )
+        if not backup.restore_file(theme_path, self.name) and os.path.exists(theme_path):
+            os.remove(theme_path)
         return True

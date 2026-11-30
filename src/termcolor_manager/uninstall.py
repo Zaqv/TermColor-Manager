@@ -6,6 +6,7 @@ import sys
 
 from . import logger, paths
 from .apps import registry, textconfig
+from .apps.wrappers import remove_wrapper_blocks
 
 BLOCK_FILES = (
     "~/.bashrc",
@@ -17,7 +18,6 @@ BLOCK_FILES = (
 GENERATED_FILES = (
     "~/.config/btop/themes/termcolor-manager.theme",
     "~/.config/bat/themes/TermColorManager.tmTheme",
-    "~/.config/glow/termcolor-manager.json",
     "~/.config/macchina/themes/termcolor-manager.toml",
     "~/.local/share/konsole/TermColorManager.colorscheme",
     "~/.oh-my-zsh/custom/themes/termcolor-manager.zsh-theme",
@@ -36,7 +36,9 @@ def restore_tools():
 
 def clean_shell_blocks():
     for file_path in BLOCK_FILES:
-        if textconfig.remove_block(file_path):
+        removed = textconfig.remove_block(file_path)
+        removed += remove_wrapper_blocks(file_path) > 0
+        if removed:
             logger.success(f"Cleaned {file_path}")
 
 

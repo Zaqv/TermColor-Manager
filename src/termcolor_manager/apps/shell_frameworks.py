@@ -1,9 +1,12 @@
 import os
-import re
 
 from .. import banner
 from . import textconfig
+from .bash_zsh import BashHandler, ZshHandler
 from .base import AppHandler
+
+SHELL_FRAMEWORK_START = "# >>> termcolor-manager shell framework start >>>"
+SHELL_FRAMEWORK_END = "# <<< termcolor-manager shell framework end <<<"
 
 
 class Powerlevel10kHandler(AppHandler):
@@ -32,23 +35,10 @@ class OhMyZshHandler(AppHandler):
         return os.path.isdir(os.path.expanduser("~/.oh-my-zsh"))
 
     def apply_color(self, hex_color):
-        value = f"#{banner.normalize_hex(hex_color)}"
-        themes_dir = os.path.expanduser("~/.oh-my-zsh/custom/themes")
-        os.makedirs(themes_dir, exist_ok=True)
-        with open(os.path.join(themes_dir, "termcolor-manager.zsh-theme"), "w", encoding="utf-8") as handle:
-            handle.write(f'PROMPT="%F{{{value}}}%n@%m %~ %#%f "\n')
+        return ZshHandler().apply_color(hex_color)
 
-        rc_path = os.path.expanduser("~/.zshrc")
-        content = ""
-        if os.path.isfile(rc_path):
-            with open(rc_path, "r", encoding="utf-8") as handle:
-                content = handle.read()
-        content = textconfig.replace_or_append_line(
-            content, re.compile(r'^\s*ZSH_THEME=".*"\s*$'), 'ZSH_THEME="termcolor-manager"'
-        )
-        with open(rc_path, "w", encoding="utf-8") as handle:
-            handle.write(content)
-        return True
+    def restore_default(self):
+        return ZshHandler().restore_default()
 
 
 class OhMyBashHandler(AppHandler):
@@ -61,7 +51,13 @@ class OhMyBashHandler(AppHandler):
         return os.path.isdir(os.path.expanduser("~/.oh-my-bash"))
 
     def apply_color(self, hex_color):
-        r, g, b = banner.hex_to_rgb(hex_color)
-        block = f'export PS1="\\[\\033[38;2;{r};{g};{b}m\\]\\u@\\h \\w \\$\\[\\033[0m\\] "'
-        textconfig.inject_block("~/.bashrc", block)
-        return True
+        textconfig.remove_block(
+            "~/.bashrc", SHELL_FRAMEWORK_START, SHELL_FRAMEWORK_END
+        )
+        return BashHandler().apply_color(hex_color)
+
+    def restore_default(self):
+        legacy_restored = textconfig.remove_block(
+            "~/.bashrc", SHELL_FRAMEWORK_START, SHELL_FRAMEWORK_END
+        )
+        return BashHandler().restore_default() or legacy_restored

@@ -85,6 +85,7 @@ class CavaHandler(AppHandler):
         else:
             config_path = os.path.expanduser("~/.config/cava/config")
             os.makedirs(os.path.dirname(config_path), exist_ok=True)
+            backup.backup_file(config_path, self.name)
 
         if "color" not in parser:
             parser["color"] = {}

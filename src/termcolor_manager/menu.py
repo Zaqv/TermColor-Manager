@@ -57,7 +57,7 @@ def select_option(title, options):
     selected = 0
     while True:
         clear_screen()
-        sys.stdout.write(f"{title} (↑/↓, Enter)\n\n")
+        sys.stdout.write(f"{title} (↑/↓, Enter, Esc = Back)\n\n")
         for index, option in enumerate(options):
             marker = ">" if index == selected else " "
             sys.stdout.write(f"{marker} {option}\n")
@@ -133,19 +133,26 @@ def show_color_preview(hex_color):
 
 
 def read_color_input():
-    choice = select_option(
-        "Choose a color type",
-        ("Preset color", "RGB/HEX code", "Restore defaults"),
-    )
-    if choice == 0:
-        preset = select_preset()
-        return (preset, "preset") if preset is not None else None
-    if choice == 1:
-        value = prompt("Type a hex or RGB color (for example #ff0080 or 255, 0, 128):\n> ").strip()
-        return colors.parse_color(value)
-    if choice == 2:
-        return "reset"
-    return None
+    while True:
+        choice = select_option(
+            "Choose a color type",
+            ("Preset color", "RGB/HEX code", "Restore defaults"),
+        )
+        if choice is None:
+            return "back"
+        if choice == 0:
+            preset = select_preset()
+            if preset is None:
+                continue
+            return preset, "preset"
+        if choice == 1:
+            value = prompt(
+                "Type a hex or RGB color (for example #ff0080 or 255, 0, 128):\n> "
+            ).strip()
+            return colors.parse_color(value)
+        if choice == 2:
+            return "reset"
+        return None
 
 
 def confirm(text):
@@ -164,7 +171,7 @@ def show_main_menu(hex_color=None, banner_enabled=True):
     while True:
         clear_screen()
         sys.stdout.write(banner.render_banner(hex_color, banner_enabled))
-        sys.stdout.write("Choose an option (↑/↓, Enter)\n\n")
+        sys.stdout.write("Choose an option (↑/↓, Enter, Esc = Exit)\n\n")
         for index, option in enumerate(options):
             marker = ">" if index == selected else " "
             sys.stdout.write(f"{marker} [{(index + 1) % 4}] {option}\n")
@@ -179,6 +186,9 @@ def show_main_menu(hex_color=None, banner_enabled=True):
         elif key.isdigit() and key in ("0", "1", "2", "3"):
             clear_screen()
             return key
+        elif key in ("escape", "q"):
+            clear_screen()
+            return "0"
         elif not sys.stdin.isatty():
             return ""
 
@@ -187,8 +197,10 @@ def manual_selection(handlers):
     sys.stdout.write("\nDetected tools:\n")
     for index, handler in enumerate(handlers, start=1):
         sys.stdout.write(f"[{index}] {handler.display_name}\n")
-    sys.stdout.write("\nSelect tools (comma separated numbers, e.g. 1,3,4):\n")
+    sys.stdout.write("\nSelect tools (comma separated numbers, e.g. 1,3,4; 0 = Back):\n")
     raw = prompt("> ").strip()
+    if raw.lower() in ("0", "q", "back", "voltar"):
+        return None
     if not raw:
         return []
     selected = []
@@ -265,24 +277,28 @@ def restore_defaults(handlers, cfg=None):
 
 
 def restore_selection(detected, cfg):
-    scope = select_option(
-        "Restore defaults",
-        ("All installed supported tools", "Choose tools manually", "Cancel"),
-    )
-    if scope == 0:
-        selected = detected
-    elif scope == 1:
-        selected = manual_selection(detected)
-    else:
-        return
+    while True:
+        scope = select_option(
+            "Restore defaults",
+            ("All installed supported tools", "Choose tools manually", "Cancel"),
+        )
+        if scope == 0:
+            selected = detected
+        elif scope == 1:
+            selected = manual_selection(detected)
+            if selected is None:
+                continue
+        else:
+            return
 
-    if not selected:
-        logger.warn("No tools selected")
-        return
+        if not selected:
+            logger.warn("No tools selected")
+            return
 
-    names = ", ".join(handler.display_name for handler in selected)
-    if confirm(f"Restore default settings for: {names}?"):
-        restore_defaults(selected, cfg)
+        names = ", ".join(handler.display_name for handler in selected)
+        if confirm(f"Restore default settings for: {names}?"):
+            restore_defaults(selected, cfg)
+        return
 
 
 def offer_save_profile(hex_color, handlers):
@@ -299,6 +315,9 @@ def handle_color_flow(handlers_scope, cfg):
     while True:
         selection = read_color_input()
         clear_screen()
+
+        if selection == "back":
+            return
 
         if selection == "reset":
             restore_defaults(handlers_scope, cfg)
@@ -340,6 +359,8 @@ def run_menu(banner_enabled=True):
             handle_color_flow(detected, cfg)
         elif choice == "2":
             selected = manual_selection(detected)
+            if selected is None:
+                continue
             clear_screen()
             if not selected:
                 logger.warn("No tools selected")

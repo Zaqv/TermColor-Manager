@@ -35,7 +35,10 @@ class AppHandler:
         config_path = self.existing_config_path()
         if config_path is None:
             return False
-        return backup.restore_file(config_path, self.name)
+        restored = backup.restore_file(config_path, self.name)
+        if restored:
+            self.try_reload()
+        return restored
 
     def try_restart(self):
         if not self.requires_restart or not self.restart_command:
