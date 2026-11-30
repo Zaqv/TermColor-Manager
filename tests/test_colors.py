@@ -264,66 +264,120 @@ class ColorMenuTests(unittest.TestCase):
 class TtyClockTests(unittest.TestCase):
     def test_purple_color_is_written_to_bash_zsh_and_fish_configs(self):
         handler = TtyClockHandler()
-        config_paths = {
-            "bash": "/tmp/test-bashrc",
-            "zsh": "/tmp/test-zshrc",
-            "fish": "/tmp/test-fish-config",
-        }
-        with patch(
-            "termcolor_manager.apps.tty_clock.SHELL_CONFIGS", config_paths
-        ), patch(
-            "termcolor_manager.apps.tty_clock.os.path.expanduser",
-            side_effect=lambda path: path,
-        ), patch(
-            "termcolor_manager.apps.tty_clock.os.path.isfile", return_value=True
-        ), patch(
-            "termcolor_manager.apps.tty_clock.TtyClockHandler._remove_legacy_alias"
-        ), patch(
-            "termcolor_manager.apps.tty_clock.textconfig.inject_block"
-        ) as inject_block:
-            self.assertTrue(handler.apply_color("800080"))
+        with tempfile.TemporaryDirectory() as directory:
+            config_paths = {
+                "bash": os.path.join(directory, ".bashrc"),
+                "zsh": os.path.join(directory, ".zshrc"),
+                "fish": os.path.join(directory, "fish", "config.fish"),
+            }
+            with patch.dict("os.environ", {"HOME": directory}), patch(
+                "termcolor_manager.apps.tty_clock.SHELL_CONFIGS", config_paths
+            ), patch(
+                "termcolor_manager.apps.tty_clock.os.path.isfile", return_value=True
+            ), patch(
+                "termcolor_manager.apps.tty_clock.TtyClockHandler._remove_legacy_alias"
+            ), patch(
+                "termcolor_manager.apps.tty_clock.textconfig.inject_block"
+            ) as inject_block:
+                self.assertTrue(handler.apply_color("800080"))
 
-        calls = {call.args[0]: call.args[1] for call in inject_block.call_args_list}
-        self.assertIn("command tty-clock -c -C 5 \"$@\"", calls[config_paths["bash"]])
-        self.assertIn("command tty-clock -c -C 5 \"$@\"", calls[config_paths["zsh"]])
-        self.assertIn("command tty-clock -c -C 5 $argv", calls[config_paths["fish"]])
-        self.assertIn("end", calls[config_paths["fish"]])
+            calls = {call.args[0]: call.args[1] for call in inject_block.call_args_list}
+            for shell in ("bash", "zsh"):
+                self.assertIn('command tty-clock -c -C "$color_index" "$@"', calls[config_paths[shell]])
+            self.assertIn('command tty-clock -c -C "$color_index" $argv', calls[config_paths["fish"]])
+            self.assertIn("tty-clock.color", calls[config_paths["bash"]])
+            self.assertEqual(
+                (Path(directory) / ".config/termcolor-manager/tty-clock.color").read_text(
+                    encoding="utf-8"
+                ),
+                "5\n",
+            )
 
     def test_installed_fish_gets_a_config_even_when_it_does_not_exist_yet(self):
         handler = TtyClockHandler()
-        config_paths = {
-            "bash": "/tmp/test-bashrc",
-            "zsh": "/tmp/test-zshrc",
-            "fish": "/tmp/test-fish-config",
-        }
-        with patch(
-            "termcolor_manager.apps.tty_clock.SHELL_CONFIGS", config_paths
-        ), patch(
-            "termcolor_manager.apps.tty_clock.os.path.expanduser",
-            side_effect=lambda path: path,
-        ), patch(
-            "termcolor_manager.apps.tty_clock.os.path.isfile", return_value=False
-        ), patch(
-            "termcolor_manager.apps.tty_clock.system.is_installed",
-            side_effect=lambda shell: shell == "fish",
-        ), patch(
-            "termcolor_manager.apps.tty_clock.TtyClockHandler._remove_legacy_alias"
-        ), patch(
-            "termcolor_manager.apps.tty_clock.textconfig.inject_block"
-        ) as inject_block:
-            self.assertTrue(handler.apply_color("800080"))
+        with tempfile.TemporaryDirectory() as directory:
+            config_paths = {
+                "bash": "/tmp/test-bashrc",
+                "zsh": "/tmp/test-zshrc",
+                "fish": "/tmp/test-fish-config",
+            }
+            with patch.dict("os.environ", {"HOME": directory}), patch(
+                "termcolor_manager.apps.tty_clock.SHELL_CONFIGS", config_paths
+            ), patch(
+                "termcolor_manager.apps.tty_clock.os.path.isfile", return_value=False
+            ), patch(
+                "termcolor_manager.apps.tty_clock.system.is_installed",
+                side_effect=lambda shell: shell == "fish",
+            ), patch(
+                "termcolor_manager.apps.tty_clock.TtyClockHandler._remove_legacy_alias"
+            ), patch(
+                "termcolor_manager.apps.tty_clock.textconfig.inject_block"
+            ) as inject_block:
+                self.assertTrue(handler.apply_color("800080"))
 
-        inject_block.assert_called_once()
-        self.assertEqual(inject_block.call_args.args[0], config_paths["fish"])
-        self.assertIn("-C 5", inject_block.call_args.args[1])
+            inject_block.assert_called_once()
+            self.assertEqual(inject_block.call_args.args[0], config_paths["fish"])
+            self.assertIn("tty-clock.color", inject_block.call_args.args[1])
+
+    def test_running_bash_shell_uses_the_most_recent_tty_clock_color(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            bin_dir = home / "bin"
+            bin_dir.mkdir()
+            fake_clock = bin_dir / "tty-clock"
+            fake_clock.write_text("#!/bin/sh\nprintf '%s\\n' \"$*\"\n", encoding="utf-8")
+            fake_clock.chmod(0o755)
+            config_paths = {
+                "bash": str(home / ".bashrc"),
+                "zsh": str(home / ".zshrc"),
+                "fish": str(home / ".config/fish/config.fish"),
+            }
+            Path(config_paths["bash"]).touch()
+            with patch.dict("os.environ", {"HOME": directory}), patch(
+                "termcolor_manager.apps.tty_clock.SHELL_CONFIGS", config_paths
+            ), patch(
+                "termcolor_manager.apps.tty_clock.os.path.isfile",
+                side_effect=lambda path: path == config_paths["bash"],
+            ), patch(
+                "termcolor_manager.apps.tty_clock.system.is_installed",
+                return_value=False,
+            ), patch(
+                "termcolor_manager.apps.tty_clock.TtyClockHandler._remove_legacy_alias"
+            ):
+                TtyClockHandler().apply_color("800080")
+
+            command = (
+                '. "$HOME/.bashrc"; tty-clock first; '
+                'printf "2\\n" > "$HOME/.config/termcolor-manager/tty-clock.color"; '
+                "tty-clock second"
+            )
+            result = subprocess.run(
+                ["bash", "--noprofile", "--norc", "-c", command],
+                check=True,
+                capture_output=True,
+                text=True,
+                env={
+                    **os.environ,
+                    "HOME": directory,
+                    "PATH": f"{bin_dir}:{os.environ['PATH']}",
+                },
+            )
+
+        self.assertEqual(
+            result.stdout.splitlines(),
+            ["-c -C 5 first", "-c -C 2 second"],
+        )
 
     def test_restore_removes_only_tty_clock_owned_blocks(self):
         handler = TtyClockHandler()
-        with patch(
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            "os.environ", {"HOME": directory}
+        ), patch(
             "termcolor_manager.apps.tty_clock.SHELL_CONFIGS",
             {"bash": "~/.bashrc", "fish": "~/.config/fish/config.fish"},
         ), patch(
-            "termcolor_manager.apps.tty_clock.textconfig.remove_block"
+            "termcolor_manager.apps.tty_clock.textconfig.remove_block",
+            return_value=True,
         ) as remove_block:
             self.assertTrue(handler.restore_default())
 
@@ -338,26 +392,59 @@ class TtyClockTests(unittest.TestCase):
 
 class ShellIntegrationTests(unittest.TestCase):
     def test_zsh_prompt_uses_valid_truecolor_prompt_escapes(self):
-        with patch("termcolor_manager.apps.bash_zsh.textconfig.inject_block") as inject:
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            "os.environ", {"HOME": directory}
+        ), patch("termcolor_manager.apps.bash_zsh.textconfig.inject_block") as inject:
             self.assertTrue(ZshHandler().apply_color("800080"))
-        prompt = inject.call_args.args[1]
-        self.assertIn("$'%{\\e[38;2;128;0;128m%}", prompt)
-        self.assertIn("%{\\e[0m%}", prompt)
-        self.assertEqual(
-            inject.call_args.args[2:],
-            (SHELL_PROMPT_START, SHELL_PROMPT_END),
-        )
+            prompt = inject.call_args.args[1]
+            self.assertIn("read -r r g b", prompt)
+            self.assertIn("precmd_functions+=(_termcolor_manager_prompt)", prompt)
+            self.assertIn("%{\\\\e[38;2;'", prompt)
+            self.assertEqual(
+                inject.call_args.args[2:],
+                (SHELL_PROMPT_START, SHELL_PROMPT_END),
+            )
+            self.assertEqual(
+                (Path(directory) / ".config/termcolor-manager/shell-prompt.zsh.color").read_text(
+                    encoding="utf-8"
+                ),
+                "128 0 128\n",
+            )
 
     def test_bash_prompt_registers_after_oh_my_bash_theme_hook(self):
-        with patch("termcolor_manager.apps.bash_zsh.textconfig.inject_block") as inject:
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            "os.environ", {"HOME": directory}
+        ), patch("termcolor_manager.apps.bash_zsh.textconfig.inject_block") as inject:
             self.assertTrue(BashHandler().apply_color("800080"))
-        block = inject.call_args.args[1]
-        self.assertIn("38;2;128;0;128m", block)
-        self.assertIn("_omb_util_add_prompt_command _termcolor_manager_prompt", block)
-        self.assertEqual(
-            inject.call_args.args[2:],
-            (SHELL_PROMPT_START, SHELL_PROMPT_END),
-        )
+            block = inject.call_args.args[1]
+            self.assertIn("read -r r g b", block)
+            self.assertIn("PROMPT_COMMAND", block)
+            self.assertIn("_omb_util_add_prompt_command _termcolor_manager_prompt", block)
+            self.assertEqual(
+                inject.call_args.args[2:],
+                (SHELL_PROMPT_START, SHELL_PROMPT_END),
+            )
+
+    def test_running_bash_prompt_reads_the_latest_color_without_resourcing(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            "os.environ", {"HOME": directory}
+        ):
+            BashHandler().apply_color("800080")
+            command = (
+                '. "$HOME/.bashrc"; _termcolor_manager_prompt; printf "%s\\n" "$PS1"; '
+                'printf "1 2 3\\n" > "$HOME/.config/termcolor-manager/shell-prompt.bash.color"; '
+                '_termcolor_manager_prompt; printf "%s\\n" "$PS1"'
+            )
+            result = subprocess.run(
+                ["bash", "--noprofile", "--norc", "-c", command],
+                check=True,
+                capture_output=True,
+                text=True,
+                env={**os.environ, "HOME": directory},
+            )
+
+        self.assertIn("38;2;128;0;128m", result.stdout.splitlines()[0])
+        self.assertIn("38;2;1;2;3m", result.stdout.splitlines()[1])
 
     def test_oh_my_zsh_uses_working_zsh_prompt_instead_of_hex_foreground(self):
         with patch.object(ZshHandler, "apply_color", return_value=True) as apply:
@@ -749,15 +836,15 @@ class UpdateTests(unittest.TestCase):
         with patch("termcolor_manager.updates.urlopen", return_value=response):
             self.assertEqual(updates.latest_tag(), "1.10.0")
 
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.4.13")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.4.14")
     def test_auto_update_skips_when_no_new_tag(self, latest_tag):
         self.assertFalse(updates.check_for_updates())
 
     @patch("termcolor_manager.updates.update_to_tag", return_value=True)
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.4.14")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.4.15")
     def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_called_once_with("v1.4.14")
+        update_to_tag.assert_called_once_with("v1.4.15")
 
 
 class RestartTests(unittest.TestCase):

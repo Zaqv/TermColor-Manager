@@ -13,6 +13,7 @@ START_MARKER = "# >>> termcolor-manager tty-clock start >>>"
 END_MARKER = "# <<< termcolor-manager tty-clock end <<<"
 LEGACY_MARKER = "# >>> termcolor-manager start >>>"
 LEGACY_END_MARKER = "# <<< termcolor-manager end <<<"
+COLOR_PATH = "~/.config/termcolor-manager/tty-clock.color"
 
 
 class TtyClockHandler(AppHandler):
@@ -25,14 +26,31 @@ class TtyClockHandler(AppHandler):
         index = palette.closest(hex_color, palette.BASIC, 7)
         bash_zsh_block = (
             "tty-clock() {\n"
-            f'    command tty-clock -c -C {index} "$@"\n'
+            '    local color_file="${HOME}/.config/termcolor-manager/tty-clock.color"\n'
+            "    local color_index\n"
+            '    if IFS= read -r color_index < "$color_file" && [[ "$color_index" == [0-7] ]]; then\n'
+            '        command tty-clock -c -C "$color_index" "$@"\n'
+            "    else\n"
+            '        command tty-clock "$@"\n'
+            "    fi\n"
             "}"
         )
         fish_block = (
             "function tty-clock\n"
-            f"    command tty-clock -c -C {index} $argv\n"
+            '    set -l color_file "$HOME/.config/termcolor-manager/tty-clock.color"\n'
+            "    set -l color_index\n"
+            '    if read -l color_index < "$color_file"; and string match -rq "^[0-7]$" -- "$color_index"\n'
+            '        command tty-clock -c -C "$color_index" $argv\n'
+            "    else\n"
+            "        command tty-clock $argv\n"
+            "    end\n"
             "end"
         )
+        color_path = os.path.expanduser(COLOR_PATH)
+        os.makedirs(os.path.dirname(color_path), exist_ok=True)
+        with open(color_path, "w", encoding="utf-8") as handle:
+            handle.write(f"{index}\n")
+
         configured_paths = []
         for shell, rc in SHELL_CONFIGS.items():
             if os.path.isfile(os.path.expanduser(rc)) or system.is_installed(shell):
@@ -85,4 +103,8 @@ class TtyClockHandler(AppHandler):
             restored = (
                 textconfig.remove_block(rc, START_MARKER, END_MARKER) or restored
             )
+        color_path = os.path.expanduser(COLOR_PATH)
+        if os.path.isfile(color_path):
+            os.remove(color_path)
+            restored = True
         return restored
