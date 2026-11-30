@@ -1,113 +1,6 @@
 <div align="center">
 
-```
-████████╗███████╗██████╗ ███╗   ███╗ ██████╗ ██████╗ ██╗      ██████╗ ██████╗
-╚══██╔══╝██╔════╝██╔══██╗████╗ ████║██╔════╝██╔═══██╗██║     ██╔═══██╗██╔══██╗
-   ██║   █████╗  ██████╔╝██╔████╔██║██║     ██║   ██║██║     ██║   ██║██████╔╝
-   ██║   ██╔══╝  ██╔══██╗██║╚██╔╝██║██║     ██║   ██║██║     ██║   ██║██╔══██╗
-   ██║   ███████╗██║  ██║██║ ╚═╝ ██║╚██████╗╚██████╔╝███████╗╚██████╔╝██║  ██║
-   ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝ ╚═════╝ ╚═════╝ ╚══════╝ ╚═════╝ ╚═╝  ╚═╝
-                               ╲
-                                ╲━━━━━━━ By Zaqv43
-```
-
-**Personalize as cores das suas ferramentas de terminal com presets, hex ou RGB.**
-
-[![CI](https://img.shields.io/github/actions/workflow/status/Zaqv/TermColor-Manager/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/Zaqv/TermColor-Manager/actions)
-[![Versão](https://img.shields.io/github/v/tag/Zaqv/TermColor-Manager?style=for-the-badge&label=vers%C3%A3o&color=5aaaff)](https://github.com/Zaqv/TermColor-Manager/tags)
-[![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-2ea44f?style=for-the-badge)](LICENSE)
-[![Plataforma](https://img.shields.io/badge/plataforma-Linux-black?style=for-the-badge&logo=linux&logoColor=white)](#-instalação)
-[![KDE neon](https://img.shields.io/badge/KDE%20neon-suportado-1d99f3?style=for-the-badge&logo=kde&logoColor=white)](#-instalação)
-[![Python](https://img.shields.io/badge/python-3.9%2B-3776ab?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-
-[![Último commit](https://img.shields.io/github/last-commit/Zaqv/TermColor-Manager?style=flat-square&label=%C3%BAltimo%20commit)](https://github.com/Zaqv/TermColor-Manager/commits/main)
-[![Stars](https://img.shields.io/github/stars/Zaqv/TermColor-Manager?style=flat-square&label=stars)](https://github.com/Zaqv/TermColor-Manager/stargazers)
-[![Issues](https://img.shields.io/github/issues/Zaqv/TermColor-Manager?style=flat-square&label=issues)](https://github.com/Zaqv/TermColor-Manager/issues)
-[![Tamanho do repo](https://img.shields.io/github/repo-size/Zaqv/TermColor-Manager?style=flat-square&label=tamanho)](https://github.com/Zaqv/TermColor-Manager)
-![Sem dependências](https://img.shields.io/badge/depend%C3%AAncias-nenhuma-success?style=flat-square)
-
-</div>
-
----
-
-## Sumário
-
-- [O que é](#-o-que-é)
-- [Recursos](#-recursos)
-- [Instalação](#-instalação)
-- [Como usar](#-como-usar)
-- [Comandos](#-comandos)
-- [Ferramentas suportadas](#-ferramentas-suportadas)
-- [Backup e restauração](#-backup-e-restauração)
-- [Desinstalar](#-desinstalar)
-- [Plugins e novas ferramentas](#-plugins-e-novas-ferramentas)
-- [Problemas conhecidos](#-problemas-conhecidos)
-- [Licença](#-licença)
-
-## 🎨 O que é
-
-O **TermColor Manager** é uma ferramenta de terminal para Linux que altera, de uma vez só, a cor de várias ferramentas estéticas de CLI/TUI (Fastfetch, Cava, Btop, Starship, Kitty, Konsole e muitas outras).
-
-Escolha entre 40 cores predefinidas, informe um código hexadecimal ou RGB e selecione onde aplicar. O programa edita os arquivos de configuração das ferramentas compatíveis.
-
-Ele é escrito em Python puro, **sem nenhuma dependência externa**, e foca em Linux desktop moderno: Ubuntu, Kubuntu, **KDE neon**, Linux Mint, Arch, CachyOS, Fedora e derivadas.
-
-## ✨ Recursos
-
-| | Recurso | Descrição |
-| :-: | --- | --- |
-| 🖌️ | **40 cores predefinidas** | Escolha uma cor por nome ou informe hex (`#ff0000`) ou RGB (`255, 0, 128`) em um único campo |
-| 🔍 | **Detecção automática** | Encontra sozinho as ferramentas instaladas e a distribuição Linux |
-| 💾 | **Backup automático** | Copia cada arquivo antes de alterar |
-| ♻️ | **Restaurar padrão** | Volta tudo ao que era antes, direto pelo menu |
-| 🕘 | **Histórico** | Registra cada alteração feita |
-| 📁 | **Perfis de cores** | Salve combinações e reaplique depois com um comando |
-| 🔌 | **Plugins** | Adicione suporte a novas ferramentas soltando um arquivo `.py` |
-| 🔄 | **Atualização fácil** | `termcolor update` e pronto |
-| 🔄 | **Atualização automática** | Verifica tags novas ao iniciar e reinicia o processo para abrir a versão atualizada |
-| 👁️ | **Prévia de cor** | Veja a amostra da cor ao lado dos presets e confirme hex e RGB antes de aplicar |
-| 🧼 | **Interface limpa** | Navegue pelos menus com as setas; a tela e a prévia são atualizadas a cada escolha |
-| 🎨 | **Banner dinâmico** | O banner muda para a cor que você escolheu |
-
-## 📦 Instalação
-
-### Em uma linha (recomendado)
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/Zaqv/TermColor-Manager/main/install.sh | bash
-```
-
-### Manualmente
-
-```bash
-sudo apt update
-sudo apt install -y python3 python3-pip git
-git clone https://github.com/Zaqv/TermColor-Manager.git
-cd TermColor-Manager
-chmod +x install.sh
-./install.sh
-```
-
-Depois, recarregue o terminal e abra a ferramenta:
-
-```bash
-source ~/.bashrc
-termcolor
-```
-
-> **Dica:** o instalador instala `python3`, `pip` e `git` sozinho no Ubuntu/KDE neon (via `apt`) e contorna o erro `externally-managed-environment` do pip.
-
-### Atualizar
-
-```bash
-termcolor update
-```
-
-## 🚀 Como usar
-
-Ao rodar `termcolor`, o programa verifica atualizações, mostra o banner, a animação de inicialização e o menu:
-
-```
+<pre>
 ████████╗███████╗██████╗ ███╗   ███╗ ██████╗ ██████╗ ██╗      ██████╗ ██████╗
 ╚══██╔══╝██╔════╝██╔══██╗████╗  ████║██╔════╝██╔═══██╗██║     ██╔═══██╗██╔══██╗
    ██║   █████╗  ██████╔╝██╔████╔██║██║     ██║   ██║██║     ██║   ██║██████╔╝
@@ -116,102 +9,144 @@ Ao rodar `termcolor`, o programa verifica atualizações, mostra o banner, a ani
    ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝ ╚═════╝ ╚═════╝ ╚══════╝ ╚═════╝ ╚═╝  ╚═╝
                                ╲
                                 ╲━━━━━━━ By Zaqv43
+</pre>
 
-> [1] Apply to all installed tools
-  [2] Choose manually
-  [3] Restore default
-  [0] Exit
+### Personalize as cores das suas ferramentas de terminal
 
-Use ↑/↓ to move through options and Enter to select. In the preset list, the color preview updates next to the selection.
+Escolha entre presets ou informe uma cor em HEX/RGB. O TermColor Manager encontra as ferramentas compatíveis, cria backups e aplica as alterações.
+
+[![CI](https://img.shields.io/github/actions/workflow/status/Zaqv/TermColor-Manager/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/Zaqv/TermColor-Manager/actions)
+[![Versão](https://img.shields.io/github/v/tag/Zaqv/TermColor-Manager?style=for-the-badge&label=vers%C3%A3o&color=5aaaff)](https://github.com/Zaqv/TermColor-Manager/releases)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-2ea44f?style=for-the-badge)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776ab?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+
+</div>
+
+---
+
+## Navegação
+
+[Visão geral](#visão-geral) · [Instalação](#instalação) · [Primeiros passos](#primeiros-passos) · [Ferramentas](#ferramentas-integradas) · [Comandos](#comandos) · [Backup e restauração](#backup-e-restauração) · [Plugins](#plugins) · [Desinstalação](#desinstalação)
+
+## Visão geral
+
+O **TermColor Manager** é uma ferramenta para Linux que personaliza as cores de aplicativos de terminal e ferramentas TUI em um só lugar. Funciona em distribuições como Ubuntu, KDE neon, Linux Mint, Arch e Fedora.
+
+### O que ele oferece
+
+| Recurso | Como funciona |
+| --- | --- |
+| **40 presets** | Escolha uma cor pronta ou digite HEX (`#ff0080`) ou RGB (`255, 0, 128`). |
+| **Prévia de cor** | Confira a amostra, o valor HEX e os componentes RGB antes de aplicar. |
+| **Detecção automática** | Localiza ferramentas instaladas e mostra opções compatíveis. |
+| **Aplicação seletiva** | Aplique a cor em todas as ferramentas detectadas ou escolha manualmente. |
+| **Backups e restauração** | Preserve as configurações anteriores e restaure-as pelo menu. |
+| **Perfis e histórico** | Salve combinações de cores e consulte alterações anteriores. |
+| **Atualização automática** | Verifica novas tags ao iniciar; se houver uma versão nova, atualiza e reinicia o aplicativo. |
+
+O programa é escrito em Python e não exige dependências Python externas.
+
+## Instalação
+
+### Instalação rápida
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Zaqv/TermColor-Manager/main/install.sh | bash
 ```
 
-| Opção | O que faz |
-| :-: | --- |
-| `1` | Permite navegar pelos presets com ↑/↓ e ver a prévia ao lado, ou informar um código RGB/HEX |
-| `2` | Mostra a lista de ferramentas detectadas para você escolher quais alterar |
-| `3` | Restaura as configurações originais a partir dos backups |
-| `0` | Sai |
+O instalador verifica `python3`, `pip3` e `git`; em sistemas com `apt`, tenta instalar os pacotes ausentes. Pode solicitar a senha de administrador caso precise instalar dependências do sistema.
 
-Hex aceita `#RRGGBB` ou `RRGGBB`. RGB aceita `R, G, B` ou `rgb(R, G, B)`, com cada componente entre 0 e 255. O campo RGB/HEX identifica o formato automaticamente. Uma entrada inválida não altera as configurações.
+### Instalação manual
 
-Após escolher uma cor, o programa exibe um cubo colorido compacto com os valores hex e RGB e pergunta se a cor está correta. Se responder não à confirmação de aplicação, volta à escolha de cores. A opção de salvar perfil aparece apenas para cores digitadas manualmente em RGB ou HEX, nunca para presets. Escolha **TermColor Manager (banner)** na seleção manual para alterar a cor do banner do próprio aplicativo.
+```bash
+git clone https://github.com/Zaqv/TermColor-Manager.git
+cd TermColor-Manager
+./install.sh
+```
 
-## 💻 Comandos
+Depois, atualize o ambiente do shell e inicie o programa:
 
-| Comando | Descrição |
+```bash
+source ~/.bashrc   # Bash
+termcolor
+```
+
+Para Zsh, use `source ~/.zshrc`. O instalador adiciona `~/.local/bin` ao PATH dos arquivos de inicialização existentes.
+
+## Primeiros passos
+
+Execute:
+
+```bash
+termcolor
+```
+
+Use as setas e Enter para navegar. Você pode aplicar a cor a todas as ferramentas detectadas, selecionar ferramentas individualmente ou restaurar as configurações anteriores.
+
+### Formatos de cor
+
+No campo **RGB/HEX**, informe qualquer um dos formatos abaixo:
+
+```text
+#RRGGBB       Exemplo: #ff0080
+RRGGBB        Exemplo: ff0080
+R, G, B       Exemplo: 255, 0, 128
+rgb(R, G, B)  Exemplo: rgb(255, 0, 128)
+```
+
+Os valores RGB aceitam componentes entre 0 e 255. A prévia mostra a cor e pede confirmação antes da aplicação. Se a cor for digitada manualmente em HEX ou RGB, o programa também permite salvá-la como perfil.
+
+## Ferramentas integradas
+
+O TermColor Manager aplica configurações às ferramentas suportadas que estiverem instaladas:
+
+| Categoria | Ferramentas |
+| --- | --- |
+| **Informações do sistema** | Fastfetch, Neofetch, cpufetch, Macchina |
+| **Terminais** | Konsole, Kitty, Alacritty, Foot, WezTerm |
+| **Shells e prompts** | Bash, Zsh, Fish, Starship, Powerlevel10k, Oh My Zsh, Oh My Bash |
+| **TUI e utilitários** | Btop, Cava, tty-clock, Tmux, Bat, Lolcat, Figlet, Pipes.sh |
+| **Próprio aplicativo** | Banner do TermColor Manager |
+
+Os fetches suportados também recebem cor no logo ASCII quando a ferramenta permite. Pipes.sh usa a cor ANSI mais próxima disponível, não uma cor RGB exata.
+
+> **Pipes.sh:** novas execuções usam a cor atualizada sem precisar recarregar o shell depois que a integração já foi carregada. Uma animação que já está rodando precisa ser reiniciada.
+
+## Comandos
+
+| Comando | Ação |
 | --- | --- |
 | `termcolor` | Abre o menu interativo |
-| `termcolor history` | Mostra as alterações recentes |
+| `termcolor update` | Procura e instala a versão mais recente |
+| `termcolor version` | Exibe a versão instalada |
+| `termcolor history` | Lista alterações recentes |
 | `termcolor profiles list` | Lista os perfis salvos |
-| `termcolor profiles apply NOME` | Aplica um perfil salvo |
-| `termcolor profiles delete NOME` | Apaga um perfil |
-| `termcolor reset` | Reseta as configurações do próprio TermColor Manager |
-| `termcolor update` | Atualiza para a tag de versão mais recente |
-| `termcolor version` | Mostra a versão instalada |
-| `termcolor uninstall` | Desinstala o TermColor Manager |
-| `termcolor --verbose` | Ativa logs de debug |
-| `termcolor --no-banner` | Esconde o banner nesta execução |
+| `termcolor profiles apply NOME` | Aplica um perfil |
+| `termcolor profiles delete NOME` | Exclui um perfil |
+| `termcolor reset` | Restaura as opções padrão do próprio aplicativo |
+| `termcolor uninstall` | Inicia a desinstalação |
+| `termcolor --no-banner` | Oculta o banner nesta execução |
+| `termcolor --verbose` | Ativa logs detalhados |
 
-## 🧰 Ferramentas suportadas
+## Backup e restauração
 
-<details open>
-<summary><b>Suportados</b></summary>
+Antes de modificar arquivos, o programa salva cópias em:
 
-**Informações do sistema:** Fastfetch · Neofetch · cpufetch · Macchina
-
-**Terminais:** Konsole · Kitty · Alacritty · Foot · WezTerm
-
-**Shells e prompts:** Bash · Zsh · Fish · Starship · Powerlevel10k · Oh My Zsh · Oh My Bash
-
-**Ferramentas TUI e utilitários:** Btop · Cava · tty-clock · Tmux · Bat · Lolcat · Figlet · Pipes.sh · TermColor Manager (banner)
-
-Os fetches suportados também recebem a cor no logo ASCII quando permitem.
-Pipes.sh usa uma cor da paleta ANSI do terminal, portanto aplica a cor mais próxima disponível.
-Depois de carregar a integração no shell uma vez, novas execuções do Pipes.sh leem a cor atualizada sem recarregar o shell. Uma animação já em execução precisa ser reiniciada para usar a nova cor.
-
-</details>
-
-## 💾 Backup e restauração
-
-Antes de alterar qualquer arquivo, uma cópia é salva em:
-
-```
+```text
 ~/.config/termcolor-manager/backups/<ferramenta>/
 ```
 
-A opção **Restore default** do menu restaura o estado salvo antes da primeira alteração do TermColor Manager. Se a configuração não existia antes, ela é removida ao restaurar; apps com suporte a reload são atualizados sem precisar reiniciar o terminal.
+**Restore default** restaura o estado anterior à primeira alteração do TermColor Manager. Se um arquivo não existia originalmente, ele é removido durante a restauração. No Konsole, o reset também tenta restaurar os perfis e o esquema de cores anteriores.
 
-No Konsole, o reset restaura os perfis e o esquema de cores original; se não houver backup de um perfil antigo, remove a referência ao esquema gerado pelo TermColor Manager.
+O menu permite restaurar todas as ferramentas detectadas ou selecionar quais ferramentas restaurar. Alguns aplicativos aceitam recarregamento imediato; outros só leem a configuração ao iniciar. O TermColor Manager não reinicia terminais ou shells em uso.
 
-No menu, escolha se quer restaurar **todas as ferramentas detectadas** ou **selecionar manualmente** quais restaurar.
+Configurações, backups, histórico, perfis e plugins ficam em `~/.config/termcolor-manager/`.
 
-Os dados do programa ficam em `~/.config/termcolor-manager/` (configuração, histórico, perfis e plugins).
+## Plugins
 
-## 🗑️ Desinstalar
+Plugins são arquivos Python colocados em `~/.config/termcolor-manager/plugins/`; são carregados na próxima execução. Veja [`plugins_example/`](plugins_example/) para um exemplo.
 
-```bash
-termcolor uninstall
-```
-
-Ele pergunta se você quer restaurar as configurações originais das ferramentas antes de remover, limpa os blocos que o TermColor Manager adicionou em `~/.bashrc`, `~/.zshrc`, `config.fish` e `~/.p10k.zsh`, apaga os temas gerados, a pasta `~/.config/termcolor-manager` e o pacote.
-
-Opções:
-
-| Opção | Descrição |
-| --- | --- |
-| `-y`, `--yes` | Não pergunta nada |
-| `--restore` | Restaura as configurações originais das ferramentas antes de remover |
-| `--keep-data` | Mantém backups, perfis e histórico |
-
-Se o comando `termcolor` não funcionar mais, use o script:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/Zaqv/TermColor-Manager/main/uninstall.sh | bash
-```
-
-## 🔌 Plugins e novas ferramentas
-
-Para adicionar uma ferramenta, crie uma classe que herda de `AppHandler`:
+Para integrar uma ferramenta, crie um handler que herda de `AppHandler`:
 
 ```python
 import os
@@ -234,22 +169,40 @@ class MinhaFerramentaHandler(AppHandler):
         return True
 ```
 
-- **Como plugin:** salve o arquivo em `~/.config/termcolor-manager/plugins/`. Ele é carregado sozinho na próxima execução. Há um exemplo em [`plugins_example/`](plugins_example/).
-- **Como parte do projeto:** adicione a classe em `src/termcolor_manager/apps/registry.py`, na lista `BUILTIN_HANDLERS`.
+Para incluir um handler no projeto, adicione-o à lista `BUILTIN_HANDLERS` em `src/termcolor_manager/apps/registry.py`.
 
-## ⚠️ Problemas conhecidos
+## Desinstalação
 
-- **Cava:** salva a cor configurada e pede ao processo aberto para recarregar.
-- **tty-clock:** a cor usa uma função de shell que passa `-C` ao executável. Abra um shell novo ou recarregue o arquivo de configuração do shell atual para aplicar a função.
-- **Oh My Bash/Oh My Zsh:** a cor do prompt é definida depois de carregar o framework. Reabra o shell ou execute `source ~/.bashrc` / `source ~/.zshrc` para aplicar a alteração na sessão atual.
-- **Reload ao vivo:** Cava, Btop, Tmux e Kitty têm tentativas de reload específicas; WezTerm observa alterações no arquivo e recarrega automaticamente. Outros programas leem a configuração ao iniciar ou executar; não é seguro reiniciar automaticamente terminais e shells em uso. Bash/Zsh/Fish não podem recarregar o shell pai a partir de um processo filho.
-- **Zsh:** na primeira execução, responda `0` no assistente `zsh-newuser-install` para criar `~/.zshrc`, ou execute `touch ~/.zshrc`, depois abra o Zsh novamente.
+```bash
+termcolor uninstall
+```
 
-Achou um problema? [Abra uma issue](https://github.com/Zaqv/TermColor-Manager/issues).
+O desinstalador pode restaurar as configurações originais antes de remover o aplicativo. Opções:
 
-## 📄 Licença
+| Opção | Ação |
+| --- | --- |
+| `-y`, `--yes` | Não pede confirmação |
+| `--restore` | Restaura as configurações das ferramentas |
+| `--keep-data` | Mantém backups, perfis e histórico |
 
-Distribuído sob a licença **MIT**. Veja o arquivo [LICENSE](LICENSE).
+Se o comando `termcolor` não estiver disponível:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Zaqv/TermColor-Manager/main/uninstall.sh | bash
+```
+
+## Problemas conhecidos
+
+- **Cava, Btop, Tmux e Kitty:** o aplicativo tenta recarregar a configuração quando há suporte disponível; o resultado depende da versão e da configuração local.
+- **Shells e prompts:** alterações em Bash, Zsh ou Fish precisam ser carregadas pelo próprio shell. Abra uma sessão nova ou execute `source ~/.bashrc`, `source ~/.zshrc` ou o comando equivalente do Fish.
+- **tty-clock e Pipes.sh:** wrappers de shell são instalados na configuração do shell. Uma animação ou processo que já está rodando não troca os argumentos recebidos ao iniciar; encerre e inicie o processo novamente.
+- **Zsh recém-instalado:** se `~/.zshrc` ainda não existir, execute `touch ~/.zshrc` ou conclua o assistente `zsh-newuser-install`, depois abra o Zsh novamente.
+
+Encontrou um problema? [Abra uma issue](https://github.com/Zaqv/TermColor-Manager/issues).
+
+## Licença
+
+Distribuído sob a licença [MIT](LICENSE).
 
 <div align="center">
 
