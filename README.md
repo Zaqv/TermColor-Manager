@@ -54,15 +54,15 @@ O programa é escrito em Python e não exige dependências Python externas.
 
 O TermColor Manager foi desenvolvido para distribuições Linux. O instalador reconhece `apt`, `dnf`, `yum`, `pacman`, `zypper` e `apk` e instala os pré-requisitos quando possível. No Gentoo, instale Python 3 com suporte a `venv`/`pip` e Git via Portage antes de executar o instalador.
 
-| Sistema | Situação |
+| Sistema | Situação / comando para instalar os pré-requisitos |
 | --- | --- |
-| **Debian e Ubuntu** | `apt` |
-| **Fedora** | `dnf` |
-| **RHEL e derivados** | `dnf` ou `yum`, dependendo da versão |
-| **Arch Linux e derivados** | `pacman` |
-| **Gentoo** | `emerge` (pré-requisitos instalados manualmente) |
-| **openSUSE** | `zypper` |
-| **Alpine Linux** | `apk` |
+| **Debian / Ubuntu / Linux Mint** | `sudo apt update && sudo apt install -y python3 python3-venv git` |
+| **Fedora** | `sudo dnf install -y python3 python3-pip git` |
+| **RHEL / Rocky Linux / AlmaLinux** | `sudo dnf install -y python3 python3-pip git` (atuais) ou `sudo yum install -y python3 python3-pip git` (versões antigas) |
+| **Arch Linux / Manjaro** | `sudo pacman -S --needed python python-pip git` |
+| **Gentoo** | `sudo emerge --ask dev-lang/python dev-vcs/git` — confira se o Python tem suporte a `venv`. |
+| **openSUSE** | `sudo zypper install python3 python3-pip git` |
+| **Alpine Linux** | `doas apk add python3 py3-pip git` (ou execute `apk add python3 py3-pip git` como root) |
 
 O instalador cria um ambiente Python isolado no diretório do usuário, evitando alterar o Python gerenciado pela distribuição. O suporte de cada integração é independente: aplicativos gráficos ou ausentes numa distribuição não serão configurados ali.
 
@@ -76,73 +76,7 @@ O instalador cria um ambiente Python isolado no diretório do usuário, evitando
 curl -fsSL https://raw.githubusercontent.com/Zaqv/TermColor-Manager/main/install.sh | bash
 ```
 
-O instalador verifica Python 3, Git e suporte a ambientes virtuais. Ele tenta instalar pré-requisitos ausentes automaticamente nas distribuições com `apt`, `dnf`, `yum`, `pacman`, `zypper` ou `apk`. Se preferir instalar os pré-requisitos manualmente, use o comando da sua distribuição e, em seguida, o comando comum do TermColor Manager:
-
-<details>
-<summary>Ver comandos de instalação por distribuição</summary>
-
-#### Debian / Ubuntu / Linux Mint
-
-```bash
-sudo apt update
-sudo apt install -y python3 python3-venv git
-```
-
-#### Fedora
-
-```bash
-sudo dnf install -y python3 python3-pip git
-```
-
-#### RHEL / Rocky Linux / AlmaLinux
-
-Use `dnf` nas versões atuais:
-
-```bash
-sudo dnf install -y python3 python3-pip git
-```
-
-Em versões antigas que usam `yum`:
-
-```bash
-sudo yum install -y python3 python3-pip git
-```
-
-#### Arch Linux / Manjaro
-
-```bash
-sudo pacman -S --needed python python-pip git
-```
-
-#### Gentoo
-
-```bash
-sudo emerge --ask dev-lang/python dev-vcs/git
-```
-
-Confirme que `python3 -m venv` funciona antes de continuar. A configuração do Python no Gentoo precisa incluir suporte a ambientes virtuais.
-
-#### openSUSE
-
-```bash
-sudo zypper install python3 python3-pip git
-```
-
-#### Alpine Linux
-
-Como o Alpine normalmente usa `doas` ou uma sessão root em vez de `sudo`, execute com o método de administração configurado no sistema:
-
-```bash
-doas apk add python3 py3-pip git
-```
-
-Por fim, instale o TermColor Manager em qualquer uma dessas distribuições:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/Zaqv/TermColor-Manager/main/install.sh | bash
-```
-
-</details>
+O instalador verifica Python 3, Git e suporte a ambientes virtuais. Ele tenta instalar pré-requisitos ausentes automaticamente nas distribuições com `apt`, `dnf`, `yum`, `pacman`, `zypper` ou `apk`. Se preferir instalar os pré-requisitos manualmente, use o comando da sua distribuição na tabela acima e, em seguida, instale o TermColor Manager:
 
 ### 🛠️ Instalação manual
 
