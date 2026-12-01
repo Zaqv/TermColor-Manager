@@ -26,7 +26,7 @@ Escolha entre presets ou informe uma cor em HEX/RGB. O TermColor Manager encontr
 
 ## Navegação
 
-[Visão geral](#visao-geral) · [Sistemas](#sistemas-suportados) · [Instalação](#instalacao) · [Primeiros passos](#primeiros-passos) · [Ferramentas](#ferramentas-integradas) · [Comandos](#comandos) · [Backup e restauração](#backup-e-restauracao) · [Extensões](#extensoes) · [Desinstalação](#desinstalacao)
+[Visão geral](#visao-geral) · [Sistemas](#sistemas-suportados) · [Instalação](#instalacao) · [Primeiros passos](#primeiros-passos) · [Ferramentas](#ferramentas-integradas) · [Perfis](#perfis-de-cor) · [Comandos](#comandos) · [Backup e restauração](#backup-e-restauracao) · [Desinstalação](#desinstalacao)
 
 <a id="visao-geral"></a>
 
@@ -47,6 +47,7 @@ O **TermColor Manager** é uma ferramenta para Linux que personaliza as cores de
 | **Atualização automática** | Verifica novas tags ao iniciar; se houver uma versão nova, atualiza e reinicia o aplicativo. |
 
 O programa é escrito em Python e não exige dependências Python externas.
+O banner do aplicativo usa um gradiente de quatro tons, do ciano ao azul-claro. Se você escolher o próprio TermColor Manager como ferramenta e definir uma cor, essa cor personalizada será usada no banner.
 
 <a id="sistemas-suportados"></a>
 
@@ -119,6 +120,59 @@ rgb(R, G, B)  Exemplo: rgb(255, 0, 128)
 
 Os valores RGB aceitam componentes entre 0 e 255. A prévia mostra a cor e pede confirmação antes da aplicação. Se a cor for digitada manualmente em HEX ou RGB, o programa também permite salvá-la como perfil.
 
+<a id="perfis-de-cor"></a>
+
+## 🎨 Perfis de cor: criar, usar, importar e exportar
+
+Um perfil guarda **uma cor e a lista de ferramentas** onde ela será aplicada. É útil para alternar entre temas ou levar a mesma configuração para outro computador.
+
+### Criar um perfil
+
+1. No menu principal, escolha **Apply to all installed tools** ou **Choose manually**.
+2. Digite uma cor em HEX/RGB e confirme a aplicação.
+3. Quando o programa perguntar **Save this as a color profile?**, responda `y`/`s` e digite um nome, por exemplo `Ocean Blue`.
+
+O perfil fica salvo localmente em `~/.config/termcolor-manager/profiles/`. Presets escolhidos pela lista não abrem automaticamente a pergunta de salvar; para criar um perfil, digite a cor no campo RGB/HEX.
+
+### Gerenciar pelo menu principal
+
+Abra `termcolor` e escolha **Manage color profiles**. Nesse menu você pode listar perfis, aplicar um perfil salvo, importar um arquivo JSON, exportar um perfil para JSON ou excluir um perfil. As opções **Import profile from share code** e **Export profile as share code** também ficam diretamente no menu principal.
+
+Para compartilhar sem arquivo, escolha **Export profile as share code**, selecione um perfil e copie o código exibido. Ele inclui o nome, a cor (HEX e RGB) e as ferramentas do perfil. A outra pessoa escolhe **Import profile from share code**, cola o código e revisa os detalhes e a prévia; só será salvo depois de escolher **Import profile**. Há uma opção **Back** selecionável nas telas de revisão e seleção. Se o nome já existir, o programa pede confirmação antes de substituir.
+
+O código é uma representação portátil codificada em Base64 com verificação contra erros de cópia; não é criptografia e não deve ser usado para esconder informações confidenciais.
+
+### Importar e exportar pelo terminal
+
+```bash
+# Ver perfis salvos
+termcolor profiles list
+
+# Exportar "Ocean Blue" para um arquivo que pode ser copiado
+termcolor profiles export "Ocean Blue" ~/Ocean-Blue.json
+
+# Importar o JSON nesta instalação
+termcolor profiles import ~/Ocean-Blue.json
+
+# Aplicar ou excluir o perfil
+termcolor profiles apply "Ocean Blue"
+termcolor profiles delete "Ocean Blue"
+```
+
+Se já existir um perfil com o mesmo nome (ou o arquivo de exportação já existir), a operação não sobrescreve por padrão. Para confirmar a substituição explicitamente, acrescente `--overwrite` ao comando `import` ou `export`.
+
+Um arquivo exportado é JSON simples, por exemplo:
+
+```json
+{
+  "name": "Ocean Blue",
+  "color": "00aaff",
+  "apps": ["btop", "cava"]
+}
+```
+
+Ao aplicar o perfil, ferramentas que não estão instaladas são ignoradas; as que estiverem disponíveis recebem a cor salva.
+
 <a id="ferramentas-integradas"></a>
 
 ## 🧰 Ferramentas integradas
@@ -151,6 +205,8 @@ Os fetches suportados também recebem cor no logo ASCII quando a ferramenta perm
 | `termcolor history` | Lista alterações recentes |
 | `termcolor profiles list` | Lista os perfis salvos |
 | `termcolor profiles apply NOME` | Aplica um perfil |
+| `termcolor profiles import ARQUIVO.json` | Importa um perfil exportado |
+| `termcolor profiles export NOME ARQUIVO.json` | Exporta um perfil para compartilhar ou guardar |
 | `termcolor profiles delete NOME` | Exclui um perfil |
 | `termcolor reset` | Restaura as opções padrão do próprio aplicativo |
 | `termcolor uninstall` | Inicia a desinstalação |
@@ -171,17 +227,7 @@ Antes de modificar arquivos, o programa salva cópias em:
 
 O menu permite restaurar todas as ferramentas detectadas ou selecionar quais ferramentas restaurar. Alguns aplicativos aceitam recarregamento imediato; outros só leem a configuração ao iniciar. O TermColor Manager não reinicia terminais ou shells em uso.
 
-Configurações, backups, histórico, perfis e plugins ficam em `~/.config/termcolor-manager/`.
-
-<a id="extensoes"></a>
-
-## 🧩 Extensões opcionais
-
-**O que são plugins?** São extensões opcionais feitas por desenvolvedores para adicionar suporte a mais ferramentas. Você não precisa instalar nem configurar plugins para usar o TermColor Manager normalmente.
-
-Se quiser criar um plugin, coloque um arquivo Python que define um `AppHandler` em `~/.config/termcolor-manager/plugins/`; ele será carregado na próxima execução. Plugins executam código Python na sua conta, então use apenas arquivos de fontes confiáveis. Há um exemplo em [`plugins_example/`](plugins_example/).
-
-Para adicionar uma integração ao próprio projeto, implemente um handler baseado em `AppHandler` e registre-o em `src/termcolor_manager/apps/registry.py`.
+Configurações, backups, histórico e perfis ficam em `~/.config/termcolor-manager/`.
 
 <a id="desinstalacao"></a>
 

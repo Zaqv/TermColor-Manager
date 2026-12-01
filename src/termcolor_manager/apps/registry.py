@@ -51,15 +51,8 @@ BUILTIN_HANDLERS = [
     PipesHandler,
 ]
 
-_plugin_handlers = []
-
-
-def register_plugin_handler(handler_class):
-    _plugin_handlers.append(handler_class)
-
-
 def all_handler_classes():
-    return BUILTIN_HANDLERS + _plugin_handlers
+    return BUILTIN_HANDLERS
 
 
 def instantiate_all():

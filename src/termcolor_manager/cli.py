@@ -3,10 +3,9 @@ import os
 import sys
 
 from . import __version__
-from . import boot, config, history, logger, plugin_loader, profiles, updates
-from .apps import registry
+from . import boot, config, history, logger, profiles, updates
 from .apps.wrappers import remove_legacy_rainbow_wrappers
-from .menu import run_menu
+from .menu import apply_saved_profile, run_menu
 
 
 def build_parser():
@@ -26,8 +25,15 @@ def build_parser():
     uninstall_parser.add_argument("--restore", action="store_true", help="restore original tool settings first")
 
     profile_parser = subparsers.add_parser("profiles", help="manage saved color profiles")
-    profile_parser.add_argument("action", choices=["list", "apply", "delete"], nargs="?", default="list")
+    profile_parser.add_argument(
+        "action",
+        choices=["list", "apply", "delete", "import", "export"],
+        nargs="?",
+        default="list",
+    )
     profile_parser.add_argument("name", nargs="?")
+    profile_parser.add_argument("path", nargs="?")
+    profile_parser.add_argument("--overwrite", action="store_true")
 
     return parser
 
@@ -84,27 +90,52 @@ def cmd_profiles(args):
         return 0
 
     if args.name is None:
-        logger.error("Profile name is required")
+        logger.error("Profile name or file path is required")
         return 1
 
     if args.action == "delete":
-        if profiles.delete_profile(args.name):
+        try:
+            deleted = profiles.delete_profile(args.name)
+        except (OSError, ValueError) as exc:
+            logger.error(f"Could not delete profile: {exc}")
+            return 1
+        if deleted:
             logger.success(f"Profile {args.name} deleted")
             return 0
         logger.error("Profile not found")
         return 1
 
-    data = profiles.load_profile(args.name)
-    if data is None:
-        logger.error("Profile not found")
+    if args.action == "import":
+        if args.path:
+            logger.error("Import accepts one source JSON path")
+            return 1
+        try:
+            path = profiles.import_profile(args.name, overwrite=args.overwrite)
+        except (OSError, ValueError) as exc:
+            logger.error(str(exc))
+            return 1
+        logger.success(f"Profile imported to {path}")
+        return 0
+
+    if args.action == "export":
+        if not args.path:
+            logger.error("Export destination path is required")
+            return 1
+        try:
+            path = profiles.export_profile(
+                args.name, args.path, overwrite=args.overwrite
+            )
+        except (OSError, ValueError) as exc:
+            logger.error(str(exc))
+            return 1
+        logger.success(f"Profile exported to {path}")
+        return 0
+
+    try:
+        return 0 if apply_saved_profile(args.name) else 1
+    except (OSError, ValueError) as exc:
+        logger.error(f"Could not apply profile: {exc}")
         return 1
-    for app_name in data.get("apps", []):
-        handler = registry.get_by_name(app_name)
-        if handler and handler.is_installed():
-            logger.info(f"Applying color to {handler.display_name}...")
-            handler.apply_color(data["color"])
-            logger.success("Color applied")
-    return 0
 
 
 def main(argv=None):
@@ -112,8 +143,6 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     logger.set_verbose(args.verbose)
-    plugin_loader.load_plugins()
-
     if args.command == "update":
         return cmd_update()
     if args.command == "version":

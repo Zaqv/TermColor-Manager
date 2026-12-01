@@ -9,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from termcolor_manager import backup, banner, colors, config, updates
+from termcolor_manager import backup, banner, colors, config, profiles, updates
 from termcolor_manager.apps.bat import BatHandler
 from termcolor_manager.apps.bash_zsh import (
     SHELL_PROMPT_END,
@@ -42,7 +42,7 @@ from termcolor_manager.apps.wrappers import (
     RC_FILES,
     remove_legacy_rainbow_wrappers,
 )
-from termcolor_manager.cli import main
+from termcolor_manager.cli import build_parser, main
 from termcolor_manager.menu import (
     apply_to_handlers,
     handle_color_flow,
@@ -82,6 +82,18 @@ class ColorTests(unittest.TestCase):
         self.assertIn("RGB 255, 0, 128", rendered)
         self.assertIn(banner.ansi_color("ff0080"), rendered)
 
+    def test_default_banner_uses_four_cyan_to_baby_blue_gradient_stops(self):
+        rendered = banner.render_banner()
+        for color in banner.BANNER_GRADIENT:
+            self.assertIn(banner.ansi_color(color), rendered)
+        self.assertIn("\033[38;2;0;207;213m", rendered)
+        self.assertIn("\033[38;2;182;229;255m", rendered)
+
+    def test_custom_banner_color_remains_available(self):
+        rendered = banner.render_banner("ff0000")
+        self.assertIn(banner.ansi_color("ff0000"), rendered)
+        self.assertNotIn(banner.ansi_color(banner.BANNER_GRADIENT[0]), rendered)
+
     def test_preset_selector_updates_side_preview_with_arrow_keys(self):
         output = StringIO()
         with patch("termcolor_manager.menu.read_key", side_effect=("down", "enter")), patch(
@@ -106,6 +118,27 @@ class ColorTests(unittest.TestCase):
         ) as clear, patch("termcolor_manager.menu.banner.render_banner", return_value="banner"):
             self.assertEqual(show_main_menu(), "2")
         self.assertEqual(clear.call_count, 3)
+
+    def test_main_menu_exposes_profile_management(self):
+        output = StringIO()
+        with patch("termcolor_manager.menu.read_key", side_effect=("down", "down", "down", "enter")), patch(
+            "termcolor_manager.menu.clear_screen"
+        ), patch("termcolor_manager.menu.banner.render_banner", return_value="banner"), redirect_stdout(
+            output
+        ):
+            self.assertEqual(show_main_menu(), "4")
+        self.assertIn("Manage color profiles", output.getvalue())
+
+    def test_main_menu_exposes_share_code_import_and_export(self):
+            output = StringIO()
+            with patch("termcolor_manager.menu.read_key", side_effect=("down", "down", "down", "down", "enter")), patch(
+                "termcolor_manager.menu.clear_screen"
+            ), patch("termcolor_manager.menu.banner.render_banner", return_value="banner"), redirect_stdout(
+                output
+            ):
+                self.assertEqual(show_main_menu(), "5")
+            self.assertIn("Import profile from share code", output.getvalue())
+            self.assertIn("Export profile as share code", output.getvalue())
 
     def test_escape_from_main_menu_exits(self):
             with patch("termcolor_manager.menu.read_key", return_value="escape"), patch(
@@ -825,6 +858,171 @@ class IntegrationBugTests(unittest.TestCase):
         ):
             self.assertEqual(handler.bat_binary(), "batcat")
 
+class ProfileTests(unittest.TestCase):
+    def test_share_code_round_trip_and_checksum_validation(self):
+        profile = {"name": "Ocean Blue", "color": "00AAFF", "apps": ["btop", "cava"]}
+        code = profiles.encode_profile_code(profile)
+
+        self.assertTrue(code.startswith("TCM1."))
+        self.assertEqual(
+            profiles.decode_profile_code(code),
+            {"name": "Ocean Blue", "color": "00aaff", "apps": ["btop", "cava"]},
+        )
+        damaged_code = code[:-1] + ("0" if code[-1] != "0" else "1")
+        with self.assertRaisesRegex(ValueError, "damaged or incomplete"):
+            profiles.decode_profile_code(damaged_code)
+
+    def test_share_code_rejects_invalid_and_oversized_input(self):
+        with self.assertRaisesRegex(ValueError, "Unrecognized"):
+            profiles.decode_profile_code("not-a-profile-code")
+        with self.assertRaisesRegex(ValueError, "oversized"):
+            profiles.decode_profile_code("x" * (profiles.MAX_PROFILE_CODE_LENGTH + 1))
+
+    def test_import_export_round_trip(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+            profiles.paths, "PROFILES_DIR", os.path.join(directory, "profiles")
+        ), patch.object(
+            profiles.paths, "CONFIG_DIR", os.path.join(directory, "config")
+        ), patch.object(
+            profiles.paths, "BACKUP_DIR", os.path.join(directory, "config", "backups")
+        ):
+            profiles.save_profile("Ocean Blue", "00aaff", ["btop", "cava"])
+            exported = os.path.join(directory, "ocean.json")
+            profiles.export_profile("Ocean Blue", exported)
+            profiles.delete_profile("Ocean Blue")
+            imported_path = profiles.import_profile(exported)
+
+            self.assertEqual(os.path.basename(imported_path), "Ocean Blue.json")
+            self.assertEqual(
+                profiles.load_profile("Ocean Blue"),
+                {"name": "Ocean Blue", "color": "00aaff", "apps": ["btop", "cava"]},
+            )
+
+    def test_import_rejects_overwrite_without_explicit_permission(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+            profiles.paths, "PROFILES_DIR", os.path.join(directory, "profiles")
+        ), patch.object(
+            profiles.paths, "CONFIG_DIR", os.path.join(directory, "config")
+        ), patch.object(
+            profiles.paths, "BACKUP_DIR", os.path.join(directory, "config", "backups")
+        ):
+            profiles.save_profile("Blue", "0000ff", ["btop"])
+            source = os.path.join(directory, "incoming.json")
+            Path(source).write_text(
+                json.dumps({"name": "Blue", "color": "ff0000", "apps": ["cava"]}),
+                encoding="utf-8",
+            )
+
+            with self.assertRaises(FileExistsError):
+                profiles.import_profile(source)
+
+            profiles.import_profile(source, overwrite=True)
+            self.assertEqual(profiles.load_profile("Blue")["color"], "ff0000")
+
+    def test_profile_names_cannot_escape_profile_directory(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+            profiles.paths, "PROFILES_DIR", os.path.join(directory, "profiles")
+        ):
+            with self.assertRaises(ValueError):
+                profiles.save_profile("../outside", "0000ff", ["btop"])
+
+    def test_import_rejects_invalid_profile_contents(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+            profiles.paths, "PROFILES_DIR", os.path.join(directory, "profiles")
+        ), patch.object(
+            profiles.paths, "CONFIG_DIR", os.path.join(directory, "config")
+        ), patch.object(
+            profiles.paths, "BACKUP_DIR", os.path.join(directory, "config", "backups")
+        ):
+            source = os.path.join(directory, "invalid.json")
+            Path(source).write_text(
+                json.dumps({"name": "Bad", "color": "not-a-color", "apps": ["btop"]}),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "valid HEX"):
+                profiles.import_profile(source)
+
+    def test_profile_cli_accepts_import_and_export_commands(self):
+        parser = build_parser()
+        import_args = parser.parse_args(
+            ["profiles", "import", "~/Ocean-Blue.json", "--overwrite"]
+        )
+        export_args = parser.parse_args(
+            ["profiles", "export", "Ocean Blue", "~/Ocean-Blue.json"]
+        )
+
+        self.assertEqual(import_args.name, "~/Ocean-Blue.json")
+        self.assertTrue(import_args.overwrite)
+        self.assertEqual(export_args.name, "Ocean Blue")
+        self.assertEqual(export_args.path, "~/Ocean-Blue.json")
+
+    def test_profile_cli_import_invokes_profile_importer(self):
+        with patch(
+            "termcolor_manager.cli.profiles.import_profile",
+            return_value="/home/user/.config/termcolor-manager/profiles/Ocean.json",
+        ) as import_profile, patch("termcolor_manager.cli.logger.success"):
+            self.assertEqual(main(["profiles", "import", "~/Ocean.json"]), 0)
+
+        import_profile.assert_called_once_with("~/Ocean.json", overwrite=False)
+
+    def test_menu_imports_share_code_only_after_confirmation(self):
+        profile = {"name": "Ocean", "color": "00aaff", "apps": ["btop"]}
+        with patch("termcolor_manager.menu.prompt", side_effect=("share-code", "")), patch(
+            "termcolor_manager.menu.profiles.decode_profile_code", return_value=profile
+        ), patch(
+            "termcolor_manager.menu.profiles.load_profile", return_value=None
+        ), patch(
+            "termcolor_manager.menu.select_option", return_value=0
+        ) as select_option, patch(
+            "termcolor_manager.menu.profiles.save_profile", return_value="/profiles/Ocean.json"
+        ) as save_profile, patch(
+            "termcolor_manager.menu.logger.success"
+        ), patch("termcolor_manager.menu.show_color_preview") as preview, redirect_stdout(
+            StringIO()
+        ):
+            from termcolor_manager.menu import import_profile_code
+
+            import_profile_code()
+
+        select_option.assert_called_once_with("Import this profile?", ("Import profile", "Back"))
+        preview.assert_called_once_with("00aaff")
+        save_profile.assert_called_once_with("Ocean", "00aaff", ["btop"], overwrite=False)
+
+    def test_menu_does_not_import_share_code_when_back_is_selected(self):
+        profile = {"name": "Ocean", "color": "00aaff", "apps": ["btop"]}
+        with patch("termcolor_manager.menu.prompt", return_value="share-code"), patch(
+            "termcolor_manager.menu.profiles.decode_profile_code", return_value=profile
+        ), patch("termcolor_manager.menu.select_option", return_value=1) as select_option, patch(
+            "termcolor_manager.menu.profiles.save_profile"
+        ) as save_profile, redirect_stdout(StringIO()):
+            from termcolor_manager.menu import import_profile_code
+
+            import_profile_code()
+
+        select_option.assert_called_once_with("Import this profile?", ("Import profile", "Back"))
+        save_profile.assert_not_called()
+
+    def test_menu_exports_code_with_hex_rgb_and_back_option(self):
+        profile = {"name": "Ocean", "color": "00aaff", "apps": ["btop"]}
+        code = profiles.encode_profile_code(profile)
+        output = StringIO()
+        with patch("termcolor_manager.menu.profiles.list_profiles", return_value=["Ocean"]), patch(
+            "termcolor_manager.menu.profiles.load_profile", return_value=profile
+        ), patch("termcolor_manager.menu.select_option", return_value=0) as select_option, patch(
+            "termcolor_manager.menu.prompt"
+        ), redirect_stdout(output):
+            from termcolor_manager.menu import export_profile_code
+
+            export_profile_code()
+
+        select_option.assert_called_once_with(
+            "Choose a profile to export as a share code", ("Ocean", "Back")
+        )
+        self.assertIn("HEX: #00aaff", output.getvalue())
+        self.assertIn("RGB: 0, 170, 255", output.getvalue())
+        self.assertIn(code, output.getvalue())
+
+
 class UpdateTests(unittest.TestCase):
     def test_versions_are_compared_numerically(self):
         self.assertTrue(updates.is_newer("v1.10.0", "1.9.9"))
@@ -840,7 +1038,7 @@ class UpdateTests(unittest.TestCase):
         with patch("termcolor_manager.updates.sys.prefix", "/home/user/app/venv"), patch(
             "termcolor_manager.updates.sys.base_prefix", "/usr"
         ), patch("termcolor_manager.updates.subprocess.run") as run:
-            updates._pip_install("v1.4.16")
+            updates._pip_install("v1.5.1")
 
         args = run.call_args.args[0]
         self.assertIn("install", args)
@@ -850,27 +1048,26 @@ class UpdateTests(unittest.TestCase):
         with patch("termcolor_manager.updates.sys.prefix", "/usr"), patch(
             "termcolor_manager.updates.sys.base_prefix", "/usr"
         ), patch("termcolor_manager.updates.subprocess.run") as run:
-            updates._pip_install("v1.4.16")
+            updates._pip_install("v1.5.1")
 
         self.assertIn("--user", run.call_args.args[0])
 
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.4.15")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.1")
     def test_auto_update_skips_when_no_new_tag(self, latest_tag):
         self.assertFalse(updates.check_for_updates())
 
     @patch("termcolor_manager.updates.update_to_tag", return_value=True)
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.4.17")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.2")
     def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_called_once_with("v1.4.17")
+        update_to_tag.assert_called_once_with("v1.5.2")
 
 
 class RestartTests(unittest.TestCase):
     @patch("termcolor_manager.cli.os.execv")
     @patch("termcolor_manager.cli.updates.check_for_updates", return_value=True)
-    @patch("termcolor_manager.cli.plugin_loader.load_plugins")
     def test_main_reexecutes_updated_package_with_original_arguments(
-        self, load_plugins, check_for_updates, execv
+        self, check_for_updates, execv
     ):
         with patch("termcolor_manager.cli.sys.argv", ["termcolor", "--no-banner"]):
             self.assertEqual(main(), 0)
@@ -882,10 +1079,9 @@ class RestartTests(unittest.TestCase):
 
     @patch("termcolor_manager.cli.os.execv", side_effect=OSError("restart failed"))
     @patch("termcolor_manager.cli.updates.check_for_updates", return_value=True)
-    @patch("termcolor_manager.cli.plugin_loader.load_plugins")
     @patch("termcolor_manager.cli.logger.error")
     def test_main_reports_restart_failure(
-        self, log_error, load_plugins, check_for_updates, execv
+        self, log_error, check_for_updates, execv
     ):
         self.assertEqual(main([]), 1)
         log_error.assert_called_once()

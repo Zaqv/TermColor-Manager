@@ -165,6 +165,9 @@ def show_main_menu(hex_color=None, banner_enabled=True):
         "Apply to all installed tools",
         "Choose manually",
         "Restore default",
+        "Manage color profiles",
+        "Import profile from share code",
+        "Export profile as share code",
         "Exit",
     )
     selected = 0
@@ -174,7 +177,8 @@ def show_main_menu(hex_color=None, banner_enabled=True):
         sys.stdout.write("Choose an option (↑/↓, Enter, Esc = Exit)\n\n")
         for index, option in enumerate(options):
             marker = ">" if index == selected else " "
-            sys.stdout.write(f"{marker} [{(index + 1) % 4}] {option}\n")
+            key = "0" if index == len(options) - 1 else str(index + 1)
+            sys.stdout.write(f"{marker} [{key}] {option}\n")
         key = read_key()
         if key == "up":
             selected = (selected - 1) % len(options)
@@ -182,8 +186,8 @@ def show_main_menu(hex_color=None, banner_enabled=True):
             selected = (selected + 1) % len(options)
         elif key == "enter":
             clear_screen()
-            return ("1", "2", "3", "0")[selected]
-        elif key.isdigit() and key in ("0", "1", "2", "3"):
+            return ("1", "2", "3", "4", "5", "6", "0")[selected]
+        elif key.isdigit() and key in ("0", "1", "2", "3", "4", "5", "6"):
             clear_screen()
             return key
         elif key in ("escape", "q"):
@@ -307,8 +311,216 @@ def offer_save_profile(hex_color, handlers):
     name = prompt("Profile name: ").strip()
     if not name:
         return
-    path = profiles.save_profile(name, hex_color, [handler.name for handler in handlers])
+    try:
+        path = profiles.save_profile(
+            name, hex_color, [handler.name for handler in handlers]
+        )
+    except (OSError, ValueError) as exc:
+        logger.error(f"Could not save profile: {exc}")
+        return
     logger.success(f"Profile saved at {path}")
+
+
+def _show_profile_names(names):
+    if not names:
+        logger.info("No saved color profiles")
+        return
+    sys.stdout.write("\nSaved color profiles:\n")
+    for index, name in enumerate(names, start=1):
+        sys.stdout.write(f"  {index}. {name}\n")
+
+
+def _choose_profile_name(names, instruction):
+    if not names:
+        logger.info("No saved color profiles")
+        return None
+    _show_profile_names(names)
+    raw = prompt(f"\n{instruction} (number or name, 0 = Back): ").strip()
+    if raw in ("0", ""):
+        return None
+    if raw.isdigit() and 1 <= int(raw) <= len(names):
+        return names[int(raw) - 1]
+    if raw in names:
+        return raw
+    logger.error("Profile not found")
+    return None
+
+
+def _show_profile_details(data):
+    red, green, blue = banner.hex_to_rgb(data["color"])
+    sys.stdout.write(f"Profile: {data['name']}\n")
+    sys.stdout.write(f"HEX: #{data['color']}\n")
+    sys.stdout.write(f"RGB: {red}, {green}, {blue}\n")
+    sys.stdout.write(f"Applications: {', '.join(data['apps'])}\n\n")
+    show_color_preview(data["color"])
+
+
+def import_profile_code():
+    code = prompt("Paste the profile share code (0 = Back): ").strip()
+    if not code or code == "0":
+        return
+    try:
+        data = profiles.decode_profile_code(code)
+    except ValueError as exc:
+        logger.error(f"Could not read profile code: {exc}")
+        return
+
+    _show_profile_details(data)
+    if select_option("Import this profile?", ("Import profile", "Back")) != 0:
+        return
+
+    overwrite = False
+    try:
+        if profiles.load_profile(data["name"]) is not None:
+            overwrite = (
+                select_option(
+                    f"Profile '{data['name']}' already exists",
+                    ("Overwrite existing profile", "Back"),
+                )
+                == 0
+            )
+            if not overwrite:
+                return
+        path = profiles.save_profile(
+            data["name"], data["color"], data["apps"], overwrite=overwrite
+        )
+    except (OSError, ValueError) as exc:
+        logger.error(f"Could not import profile: {exc}")
+    else:
+        logger.success(f"Profile imported to {path}")
+
+
+def export_profile_code():
+    names = profiles.list_profiles()
+    if not names:
+        logger.info("No saved color profiles")
+        return
+    options = tuple(names) + ("Back",)
+    choice = select_option("Choose a profile to export as a share code", options)
+    if choice is None or choice == len(names):
+        return
+    try:
+        data = profiles.load_profile(names[choice])
+        if data is None:
+            logger.error("Profile not found")
+            return
+        code = profiles.encode_profile_code(data)
+    except (OSError, ValueError) as exc:
+        logger.error(f"Could not export profile: {exc}")
+        return
+
+    _show_profile_details(data)
+    sys.stdout.write("Share code (copy and send this to the recipient):\n")
+    sys.stdout.write(f"{code}\n")
+
+
+def apply_saved_profile(name):
+    try:
+        data = profiles.load_profile(name)
+    except (OSError, ValueError) as exc:
+        logger.error(f"Could not read profile: {exc}")
+        return False
+    if data is None:
+        logger.error("Profile not found")
+        return False
+
+    applied = False
+    for app_name in data["apps"]:
+        handler = registry.get_by_name(app_name)
+        if handler is None:
+            logger.warn(f"Unsupported tool in profile: {app_name}")
+            continue
+        if not handler.is_installed():
+            logger.warn(f"{handler.display_name} is not installed")
+            continue
+        try:
+            handler.apply_color(data["color"])
+            history.add_entry(handler.name, data["color"], "applied")
+            logger.success(f"Applied profile color to {handler.display_name}")
+            applied = True
+        except Exception as exc:
+            history.add_entry(handler.name, data["color"], "failed")
+            logger.error(f"Could not apply profile to {handler.display_name}: {exc}")
+    return applied
+
+
+def manage_profiles():
+    options = (
+        "List saved profiles",
+        "Apply a profile",
+        "Import a profile from JSON",
+        "Export a profile to JSON",
+        "Delete a profile",
+        "Back to main menu",
+    )
+    while True:
+        choice = select_option("Color profiles", options)
+        if choice is None or choice == 5:
+            return
+        names = profiles.list_profiles()
+        if choice == 0:
+            _show_profile_names(names)
+            prompt("\nPress Enter to continue...")
+        elif choice == 1:
+            name = _choose_profile_name(names, "Choose a profile to apply")
+            if name:
+                apply_saved_profile(name)
+                prompt("\nPress Enter to continue...")
+        elif choice == 2:
+            source = prompt("Path to the exported profile JSON (0 = Back): ").strip()
+            if source and source != "0":
+                try:
+                    path = profiles.import_profile(source)
+                except FileExistsError:
+                    if confirm("This profile already exists; overwrite it?"):
+                        try:
+                            path = profiles.import_profile(source, overwrite=True)
+                        except (OSError, ValueError) as exc:
+                            logger.error(f"Could not import profile: {exc}")
+                        else:
+                            logger.success(f"Profile imported to {path}")
+                    else:
+                        continue
+                except (OSError, ValueError) as exc:
+                    logger.error(f"Could not import profile: {exc}")
+                else:
+                    logger.success(f"Profile imported to {path}")
+                prompt("\nPress Enter to continue...")
+        elif choice == 3:
+            name = _choose_profile_name(names, "Choose a profile to export")
+            if name:
+                destination = prompt("Destination JSON file path: ").strip()
+                if destination:
+                    try:
+                        path = profiles.export_profile(name, destination)
+                    except FileExistsError:
+                        if confirm("That file already exists; overwrite it?"):
+                            try:
+                                path = profiles.export_profile(
+                                    name, destination, overwrite=True
+                                )
+                            except (OSError, ValueError) as exc:
+                                logger.error(f"Could not export profile: {exc}")
+                            else:
+                                logger.success(f"Profile exported to {path}")
+                        else:
+                            continue
+                    except (OSError, ValueError) as exc:
+                        logger.error(f"Could not export profile: {exc}")
+                    else:
+                        logger.success(f"Profile exported to {path}")
+                    prompt("\nPress Enter to continue...")
+        elif choice == 4:
+            name = _choose_profile_name(names, "Choose a profile to delete")
+            if name and confirm(f"Delete profile '{name}'?"):
+                try:
+                    if profiles.delete_profile(name):
+                        logger.success(f"Profile '{name}' deleted")
+                    else:
+                        logger.error("Profile not found")
+                except (OSError, ValueError) as exc:
+                    logger.error(f"Could not delete profile: {exc}")
+                prompt("\nPress Enter to continue...")
 
 
 def handle_color_flow(handlers_scope, cfg):
@@ -368,6 +580,12 @@ def run_menu(banner_enabled=True):
                 handle_color_flow(selected, cfg)
         elif choice == "3":
             restore_selection(detected, cfg)
+        elif choice == "4":
+            manage_profiles()
+        elif choice == "5":
+            import_profile_code()
+        elif choice == "6":
+            export_profile_code()
         else:
             logger.warn("Invalid option")
 
