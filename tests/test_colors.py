@@ -1077,6 +1077,19 @@ class ProfileTests(unittest.TestCase):
         self.assertIn("RGB: 0, 170, 255", output.getvalue())
         self.assertIn(code, output.getvalue())
 
+    def test_preset_export_waits_before_returning_to_menu(self):
+        preset = {"name": "Ocean", "color": "00aaff", "apps": ["btop"]}
+        with patch("termcolor_manager.menu.profiles.list_profiles", return_value=["Ocean"]), patch(
+            "termcolor_manager.menu.profiles.load_profile", return_value=preset
+        ), patch("termcolor_manager.menu.select_option", return_value=0), patch(
+            "termcolor_manager.menu.copy_to_clipboard", return_value=True
+        ), patch("termcolor_manager.menu.prompt") as prompt:
+            from termcolor_manager.menu import export_preset_code
+
+            export_preset_code()
+
+        prompt.assert_called_once_with("\nPress Enter to return to presets...")
+
     def test_exported_preset_code_is_copied_and_success_feedback_is_shown(self):
         preset = {"name": "Ocean", "color": "00aaff", "apps": ["btop"]}
         code = profiles.encode_profile_code(preset)
@@ -1085,7 +1098,7 @@ class ProfileTests(unittest.TestCase):
             "termcolor_manager.menu.profiles.load_profile", return_value=preset
         ), patch("termcolor_manager.menu.select_option", return_value=0), patch(
             "termcolor_manager.menu.copy_to_clipboard", return_value=True
-        ) as copy, redirect_stdout(output):
+        ) as copy, patch("termcolor_manager.menu.prompt"), redirect_stdout(output):
             from termcolor_manager.menu import export_preset_code
 
             export_preset_code()

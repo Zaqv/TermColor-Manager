@@ -498,6 +498,7 @@ def export_preset_code():
     sys.stdout.write(f"{code}\n")
     if copy_to_clipboard(code):
         sys.stdout.write("Copied to clipboard! :)\n")
+    prompt("\nPress Enter to return to presets...")
 
 
 def apply_saved_preset(name, choose_apps=False):
