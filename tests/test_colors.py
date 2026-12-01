@@ -1163,10 +1163,10 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(updates.check_for_updates())
 
     @patch("termcolor_manager.updates.update_to_tag", return_value=True)
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.4")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.5")
     def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_called_once_with("v1.5.4")
+        update_to_tag.assert_called_once_with("v1.5.5")
 
 
 class RestartTests(unittest.TestCase):
