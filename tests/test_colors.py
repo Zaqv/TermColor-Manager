@@ -45,6 +45,7 @@ from termcolor_manager.apps.wrappers import (
 from termcolor_manager.cli import build_parser, main
 from termcolor_manager.menu import (
     apply_to_handlers,
+    copy_to_clipboard,
     handle_color_flow,
     read_color_input,
     manual_selection,
@@ -218,6 +219,49 @@ class ColorMenuTests(unittest.TestCase):
     def test_manual_selection_returns_none_for_back_command(self):
         with patch("termcolor_manager.menu.prompt", return_value="0"):
             self.assertIsNone(manual_selection([TermColorHandler(), CavaHandler()]))
+
+    def test_manual_selection_adds_multiple_handlers_and_applies_on_second_enter(self):
+        handlers = [TermColorHandler(), CavaHandler()]
+        with patch("termcolor_manager.menu.sys.stdin.isatty", return_value=True), patch(
+            "termcolor_manager.menu.read_key",
+            side_effect=("enter", "down", "enter", "enter"),
+        ), patch("termcolor_manager.menu.clear_screen"):
+            self.assertEqual(manual_selection(handlers), handlers)
+
+    def test_manual_selection_space_removes_selected_handler(self):
+        handlers = [TermColorHandler(), CavaHandler()]
+        with patch("termcolor_manager.menu.sys.stdin.isatty", return_value=True), patch(
+            "termcolor_manager.menu.read_key",
+            side_effect=("enter", " ", "down", "enter", "enter"),
+        ), patch("termcolor_manager.menu.clear_screen"):
+            self.assertEqual(manual_selection(handlers), [handlers[1]])
+
+    def test_apply_saved_preset_lets_menu_choose_multiple_apps(self):
+        btop = BtopHandler()
+        cava = CavaHandler()
+        selected = [cava]
+        handlers = {"btop": btop, "cava": cava}
+        with patch(
+            "termcolor_manager.menu.profiles.load_profile",
+            return_value={"name": "Ocean", "color": "00aaff", "apps": ["btop", "cava"]},
+        ), patch(
+            "termcolor_manager.menu.registry.get_by_name",
+            side_effect=lambda name: handlers.get(name),
+        ), patch.object(btop, "is_installed", return_value=True), patch.object(
+            cava, "is_installed", return_value=True
+        ), patch(
+            "termcolor_manager.menu.manual_selection", return_value=selected
+        ) as choose, patch(
+            "termcolor_manager.menu.config.load", return_value={}
+        ), patch(
+            "termcolor_manager.menu.apply_to_handlers", return_value=True
+        ) as apply:
+            from termcolor_manager.menu import apply_saved_preset
+
+            self.assertTrue(apply_saved_preset("Ocean", choose_apps=True))
+
+        choose.assert_called_once_with([btop, cava])
+        apply.assert_called_once_with(selected, "00aaff", {})
 
     def test_restore_manual_selection_back_returns_to_restore_scope(self):
         with patch(
@@ -960,11 +1004,16 @@ class ProfileTests(unittest.TestCase):
 
     def test_menu_imports_share_code_only_after_confirmation_and_keeps_preview_visible(self):
         preset = {"name": "Ocean", "color": "00aaff", "apps": ["btop"]}
+        selected = [BtopHandler()]
         output = StringIO()
         with patch("termcolor_manager.menu.prompt", return_value="share-code"), patch(
             "termcolor_manager.menu.profiles.decode_profile_code", return_value=preset
         ), patch(
             "termcolor_manager.menu.profiles.load_profile", return_value=None
+        ), patch(
+            "termcolor_manager.menu.registry.detect_installed", return_value=selected
+        ), patch(
+            "termcolor_manager.menu.manual_selection", return_value=selected
         ), patch(
             "termcolor_manager.menu.select_option",
             side_effect=lambda title, options, render_content=None: (
@@ -974,7 +1023,9 @@ class ProfileTests(unittest.TestCase):
             "termcolor_manager.menu.profiles.save_profile", return_value="/profiles/Ocean.json"
         ) as save_profile, patch(
             "termcolor_manager.menu.logger.success"
-        ), redirect_stdout(output):
+        ), patch("termcolor_manager.menu.config.load", return_value={}), patch(
+            "termcolor_manager.menu.apply_to_handlers", return_value=True
+        ) as apply, redirect_stdout(output):
             from termcolor_manager.menu import import_preset_code
 
             import_preset_code()
@@ -985,7 +1036,10 @@ class ProfileTests(unittest.TestCase):
         self.assertIn("████", output.getvalue())
         select_option.assert_called_once()
         self.assertEqual(select_option.call_args.args[:2], ("Import this preset?", ("Import preset", "Back")))
-        save_profile.assert_called_once_with("Ocean", "00aaff", ["btop"], overwrite=False)
+        save_profile.assert_called_once_with(
+            "Ocean", "00aaff", ["btop"], overwrite=False
+        )
+        apply.assert_called_once_with(selected, "00aaff", {})
 
     def test_menu_does_not_import_share_code_when_back_is_selected(self):
         preset = {"name": "Ocean", "color": "00aaff", "apps": ["btop"]}
@@ -1023,6 +1077,44 @@ class ProfileTests(unittest.TestCase):
         self.assertIn("RGB: 0, 170, 255", output.getvalue())
         self.assertIn(code, output.getvalue())
 
+    def test_exported_preset_code_is_copied_and_success_feedback_is_shown(self):
+        preset = {"name": "Ocean", "color": "00aaff", "apps": ["btop"]}
+        code = profiles.encode_profile_code(preset)
+        output = StringIO()
+        with patch("termcolor_manager.menu.profiles.list_profiles", return_value=["Ocean"]), patch(
+            "termcolor_manager.menu.profiles.load_profile", return_value=preset
+        ), patch("termcolor_manager.menu.select_option", return_value=0), patch(
+            "termcolor_manager.menu.copy_to_clipboard", return_value=True
+        ) as copy, redirect_stdout(output):
+            from termcolor_manager.menu import export_preset_code
+
+            export_preset_code()
+
+        copy.assert_called_once_with(code)
+        self.assertIn("Copied to clipboard! :)", output.getvalue())
+
+    def test_copy_to_clipboard_uses_available_linux_clipboard(self):
+        with patch("termcolor_manager.menu.os.name", "posix"), patch(
+            "termcolor_manager.menu.sys.platform", "linux"
+        ), patch("termcolor_manager.menu.shutil.which", side_effect=lambda command: "/bin/" + command if command == "wl-copy" else None), patch(
+            "termcolor_manager.menu.subprocess.run"
+        ) as run:
+            self.assertTrue(copy_to_clipboard("TCM1.code"))
+
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0], ["wl-copy"])
+        self.assertEqual(run.call_args.kwargs["input"], "TCM1.code\n")
+
+    def test_copy_to_clipboard_reports_missing_clipboard_tool(self):
+        with patch("termcolor_manager.menu.os.name", "posix"), patch(
+            "termcolor_manager.menu.sys.platform", "linux"
+        ), patch("termcolor_manager.menu.shutil.which", return_value=None), patch(
+            "termcolor_manager.menu.logger.warn"
+        ) as warn:
+            self.assertFalse(copy_to_clipboard("TCM1.code"))
+
+        warn.assert_called_once()
+
 
 class UpdateTests(unittest.TestCase):
     def test_versions_are_compared_numerically(self):
@@ -1058,10 +1150,10 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(updates.check_for_updates())
 
     @patch("termcolor_manager.updates.update_to_tag", return_value=True)
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.3")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.4")
     def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_called_once_with("v1.5.3")
+        update_to_tag.assert_called_once_with("v1.5.4")
 
 
 class RestartTests(unittest.TestCase):

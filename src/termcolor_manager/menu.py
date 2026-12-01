@@ -1,5 +1,6 @@
 import os
 import shutil
+import subprocess
 import sys
 
 from . import banner, colors, config, history, logger, profiles, progress
@@ -198,23 +199,61 @@ def show_main_menu(hex_color=None, banner_enabled=True):
 
 
 def manual_selection(handlers):
-    sys.stdout.write("\nDetected tools:\n")
-    for index, handler in enumerate(handlers, start=1):
-        sys.stdout.write(f"[{index}] {handler.display_name}\n")
-    sys.stdout.write("\nSelect tools (comma separated numbers, e.g. 1,3,4; 0 = Back):\n")
-    raw = prompt("> ").strip()
-    if raw.lower() in ("0", "q", "back", "voltar"):
-        return None
-    if not raw:
+    if not handlers:
         return []
-    selected = []
-    for token in raw.split(","):
-        token = token.strip()
-        if token.isdigit():
-            position = int(token) - 1
-            if 0 <= position < len(handlers):
-                selected.append(handlers[position])
-    return selected
+    if not sys.stdin.isatty():
+        sys.stdout.write("\nDetected tools:\n")
+        for index, handler in enumerate(handlers, start=1):
+            sys.stdout.write(f"[{index}] {handler.display_name}\n")
+        sys.stdout.write("\nSelect tools (comma separated numbers, e.g. 1,3,4; 0 = Back):\n")
+        raw = prompt("> ").strip()
+        if raw.lower() in ("0", "q", "back", "voltar"):
+            return None
+        selected = []
+        for token in raw.split(","):
+            token = token.strip()
+            if token.isdigit():
+                position = int(token) - 1
+                if 0 <= position < len(handlers):
+                    selected.append(handlers[position])
+        return list(dict.fromkeys(selected))
+
+    selected = set()
+    current = 0
+    while True:
+        clear_screen()
+        sys.stdout.write(
+            "Choose tools (↑/↓, Enter to select; Enter again on a selected tool to apply; "
+            "Space to remove; Esc = Back)\n\n"
+        )
+        for index, handler in enumerate(handlers):
+            marker = ">" if index == current else " "
+            checked = "x" if handler in selected else " "
+            sys.stdout.write(f"{marker} [{checked}] {handler.display_name}\n")
+        if selected:
+            names = ", ".join(handler.display_name for handler in handlers if handler in selected)
+            sys.stdout.write(f"\nSelected: {names}\n")
+
+        key = read_key()
+        if key == "up":
+            current = (current - 1) % len(handlers)
+        elif key == "down":
+            current = (current + 1) % len(handlers)
+        elif key in (" ", "space"):
+            handler = handlers[current]
+            if handler in selected:
+                selected.remove(handler)
+            else:
+                selected.add(handler)
+        elif key == "enter":
+            handler = handlers[current]
+            if handler in selected:
+                clear_screen()
+                return [item for item in handlers if item in selected]
+            selected.add(handler)
+        elif key in ("escape", "q"):
+            clear_screen()
+            return None
 
 
 def apply_to_handlers(handlers, hex_color, cfg):
@@ -355,6 +394,35 @@ def _show_preset_details(data):
     show_color_preview(data["color"])
 
 
+def copy_to_clipboard(text):
+    if os.name == "nt":
+        commands = (["clip"],)
+    elif sys.platform == "darwin":
+        commands = (["pbcopy"],)
+    else:
+        commands = (["wl-copy"], ["xclip", "-selection", "clipboard"], ["xsel", "--clipboard", "--input"])
+
+    for command in commands:
+        if shutil.which(command[0]) is None:
+            continue
+        try:
+            subprocess.run(
+                command,
+                input=text + "\n",
+                text=True,
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+            )
+        except (OSError, subprocess.CalledProcessError) as exc:
+            logger.warn(f"Could not copy preset code to clipboard: {exc}")
+            return False
+        return True
+
+    logger.warn("Clipboard tool not found; install wl-clipboard, xclip, or xsel")
+    return False
+
+
 def import_preset_code():
     code = prompt("Paste the preset share code (0 = Back): ").strip()
     if not code or code == "0":
@@ -372,6 +440,14 @@ def import_preset_code():
     ) != 0:
         return
 
+    handlers = registry.detect_installed()
+    selected = manual_selection(handlers)
+    if selected is None:
+        return
+    if not selected:
+        logger.warn("No installed tools selected for this preset")
+        return
+
     overwrite = False
     try:
         if profiles.load_profile(data["name"]) is not None:
@@ -386,12 +462,16 @@ def import_preset_code():
             if not overwrite:
                 return
         path = profiles.save_profile(
-            data["name"], data["color"], data["apps"], overwrite=overwrite
+            data["name"],
+            data["color"],
+            [handler.name for handler in selected],
+            overwrite=overwrite,
         )
     except (OSError, ValueError) as exc:
         logger.error(f"Could not import preset: {exc}")
     else:
         logger.success(f"Preset imported to {path}")
+        apply_to_handlers(selected, data["color"], config.load())
 
 
 def export_preset_code():
@@ -416,9 +496,11 @@ def export_preset_code():
     _show_preset_details(data)
     sys.stdout.write("Share code (copy and send this to the recipient):\n")
     sys.stdout.write(f"{code}\n")
+    if copy_to_clipboard(code):
+        sys.stdout.write("Copied to clipboard! :)\n")
 
 
-def apply_saved_preset(name):
+def apply_saved_preset(name, choose_apps=False):
     try:
         data = profiles.load_profile(name)
     except (OSError, ValueError) as exc:
@@ -428,7 +510,7 @@ def apply_saved_preset(name):
         logger.error("Preset not found")
         return False
 
-    applied = False
+    preset_handlers = []
     for app_name in data["apps"]:
         handler = registry.get_by_name(app_name)
         if handler is None:
@@ -437,6 +519,23 @@ def apply_saved_preset(name):
         if not handler.is_installed():
             logger.warn(f"{handler.display_name} is not installed")
             continue
+        preset_handlers.append(handler)
+
+    if choose_apps:
+        selected = manual_selection(preset_handlers)
+        if selected is None:
+            return False
+    else:
+        selected = preset_handlers
+
+    if not selected:
+        logger.warn("No installed tools selected from this preset")
+        return False
+    if choose_apps:
+        return apply_to_handlers(selected, data["color"], config.load())
+
+    applied = False
+    for handler in selected:
         try:
             handler.apply_color(data["color"])
             history.add_entry(handler.name, data["color"], "applied")
@@ -472,7 +571,7 @@ def manage_presets():
         elif choice == 3:
             name = _choose_preset_name(names, "Choose a preset to apply")
             if name:
-                apply_saved_preset(name)
+                apply_saved_preset(name, choose_apps=True)
                 prompt("\nPress Enter to continue...")
         elif choice == 4:
             name = _choose_preset_name(names, "Choose a preset to delete")

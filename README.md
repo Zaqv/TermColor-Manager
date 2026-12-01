@@ -105,7 +105,7 @@ Execute:
 termcolor
 ```
 
-Use as setas e Enter para navegar. Você pode aplicar a cor a todas as ferramentas detectadas, selecionar ferramentas individualmente ou restaurar as configurações anteriores.
+Use as setas e Enter para navegar. Você pode aplicar a cor a todas as ferramentas detectadas, selecionar ferramentas individualmente ou restaurar as configurações anteriores. Em **Choose manually**, Enter marca uma ferramenta; use as setas e marque outras. Enter novamente sobre uma ferramenta marcada confirma a seleção e aplica a cor. Espaço desmarca uma ferramenta e Esc volta.
 
 ### 🎨 Formatos de cor
 
@@ -138,7 +138,9 @@ O preset fica salvo localmente. Cores escolhidas na lista de presets não abrem 
 
 No menu principal, escolha **Import / export Preset**. A tela reúne as ações de importar, exportar, listar, aplicar e excluir presets.
 
-Para compartilhar, escolha **Export preset as share code**, selecione um preset e copie o código exibido. Para importar, escolha **Import preset from share code** e cole o código. A tela de confirmação mantém visíveis o nome, as ferramentas, os valores HEX/RGB e a prévia da cor; selecione **Import preset** para salvar ou **Back** para cancelar. Se já existir um preset com o mesmo nome, será solicitada confirmação antes de substituí-lo.
+Para compartilhar, escolha **Export preset as share code** e selecione um preset. O código é copiado automaticamente para a área de transferência, com confirmação `:)`; se não houver uma ferramenta de clipboard disponível, o código continua visível para cópia manual. No Linux, são reconhecidos `wl-copy`, `xclip` e `xsel`.
+
+Para importar, escolha **Import preset from share code** e cole o código. Depois de revisar o nome, os valores HEX/RGB e a prévia, escolha as ferramentas instaladas usando a seleção múltipla (Enter marca; Enter de novo numa ferramenta marcada confirma; Espaço desmarca). O preset importado é salvo com as ferramentas selecionadas e o programa pergunta antes de aplicar a cor nelas. Se já existir um preset com o mesmo nome, será solicitada confirmação antes de substituí-lo. Ao aplicar um preset salvo pelo menu, você também pode escolher várias ferramentas da lista.
 
 O código guarda os dados do preset em formato Base64 com verificação contra erros de cópia; não é criptografia e não deve ser usado para esconder informações confidenciais.
 
