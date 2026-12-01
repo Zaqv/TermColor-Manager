@@ -5,7 +5,7 @@ import sys
 from . import __version__
 from . import boot, config, history, logger, profiles, updates
 from .apps.wrappers import remove_legacy_rainbow_wrappers
-from .menu import apply_saved_profile, run_menu
+from .menu import apply_saved_preset, run_menu
 
 
 def build_parser():
@@ -21,19 +21,21 @@ def build_parser():
 
     uninstall_parser = subparsers.add_parser("uninstall", help="remove termcolor manager from this system")
     uninstall_parser.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation")
-    uninstall_parser.add_argument("--keep-data", action="store_true", help="keep backups, profiles and history")
+    uninstall_parser.add_argument("--keep-data", action="store_true", help="keep backups, presets and history")
     uninstall_parser.add_argument("--restore", action="store_true", help="restore original tool settings first")
 
-    profile_parser = subparsers.add_parser("profiles", help="manage saved color profiles")
-    profile_parser.add_argument(
+    preset_parser = subparsers.add_parser(
+        "presets", aliases=["profiles"], help="manage saved color presets"
+    )
+    preset_parser.add_argument(
         "action",
         choices=["list", "apply", "delete", "import", "export"],
         nargs="?",
         default="list",
     )
-    profile_parser.add_argument("name", nargs="?")
-    profile_parser.add_argument("path", nargs="?")
-    profile_parser.add_argument("--overwrite", action="store_true")
+    preset_parser.add_argument("name", nargs="?")
+    preset_parser.add_argument("path", nargs="?")
+    preset_parser.add_argument("--overwrite", action="store_true")
 
     return parser
 
@@ -79,30 +81,30 @@ def cmd_reset():
     return 0
 
 
-def cmd_profiles(args):
+def cmd_presets(args):
     if args.action == "list":
         names = profiles.list_profiles()
         if not names:
-            logger.info("No saved profiles")
+            logger.info("No saved presets")
             return 0
         for name in names:
             sys.stdout.write(f"- {name}\n")
         return 0
 
     if args.name is None:
-        logger.error("Profile name or file path is required")
+        logger.error("Preset name or file path is required")
         return 1
 
     if args.action == "delete":
         try:
             deleted = profiles.delete_profile(args.name)
         except (OSError, ValueError) as exc:
-            logger.error(f"Could not delete profile: {exc}")
+            logger.error(f"Could not delete preset: {exc}")
             return 1
         if deleted:
-            logger.success(f"Profile {args.name} deleted")
+            logger.success(f"Preset {args.name} deleted")
             return 0
-        logger.error("Profile not found")
+        logger.error("Preset not found")
         return 1
 
     if args.action == "import":
@@ -114,7 +116,7 @@ def cmd_profiles(args):
         except (OSError, ValueError) as exc:
             logger.error(str(exc))
             return 1
-        logger.success(f"Profile imported to {path}")
+        logger.success(f"Preset imported to {path}")
         return 0
 
     if args.action == "export":
@@ -128,13 +130,13 @@ def cmd_profiles(args):
         except (OSError, ValueError) as exc:
             logger.error(str(exc))
             return 1
-        logger.success(f"Profile exported to {path}")
+        logger.success(f"Preset exported to {path}")
         return 0
 
     try:
-        return 0 if apply_saved_profile(args.name) else 1
+        return 0 if apply_saved_preset(args.name) else 1
     except (OSError, ValueError) as exc:
-        logger.error(f"Could not apply profile: {exc}")
+        logger.error(f"Could not apply preset: {exc}")
         return 1
 
 
@@ -152,8 +154,8 @@ def main(argv=None):
         return cmd_history()
     if args.command == "reset":
         return cmd_reset()
-    if args.command == "profiles":
-        return cmd_profiles(args)
+    if args.command in ("presets", "profiles"):
+        return cmd_presets(args)
     if args.command == "uninstall":
         from .uninstall import run_uninstall
 

@@ -119,7 +119,7 @@ class ColorTests(unittest.TestCase):
             self.assertEqual(show_main_menu(), "2")
         self.assertEqual(clear.call_count, 3)
 
-    def test_main_menu_exposes_profile_management(self):
+    def test_main_menu_exposes_single_preset_import_export_option(self):
         output = StringIO()
         with patch("termcolor_manager.menu.read_key", side_effect=("down", "down", "down", "enter")), patch(
             "termcolor_manager.menu.clear_screen"
@@ -127,18 +127,9 @@ class ColorTests(unittest.TestCase):
             output
         ):
             self.assertEqual(show_main_menu(), "4")
-        self.assertIn("Manage color profiles", output.getvalue())
-
-    def test_main_menu_exposes_share_code_import_and_export(self):
-            output = StringIO()
-            with patch("termcolor_manager.menu.read_key", side_effect=("down", "down", "down", "down", "enter")), patch(
-                "termcolor_manager.menu.clear_screen"
-            ), patch("termcolor_manager.menu.banner.render_banner", return_value="banner"), redirect_stdout(
-                output
-            ):
-                self.assertEqual(show_main_menu(), "5")
-            self.assertIn("Import profile from share code", output.getvalue())
-            self.assertIn("Export profile as share code", output.getvalue())
+        self.assertIn("> [4] Import / export Preset", output.getvalue())
+        self.assertNotIn("Import preset from share code", output.getvalue())
+        self.assertNotIn("Export preset as share code", output.getvalue())
 
     def test_escape_from_main_menu_exits(self):
             with patch("termcolor_manager.menu.read_key", return_value="escape"), patch(
@@ -175,7 +166,7 @@ class ColorMenuTests(unittest.TestCase):
         ), patch(
             "termcolor_manager.menu.apply_to_handlers",
             side_effect=lambda handlers, color, cfg: calls.append(("apply", color)) or True,
-        ), patch("termcolor_manager.menu.offer_save_profile"):
+        ), patch("termcolor_manager.menu.offer_save_preset"):
             handle_color_flow([TermColorHandler()], {})
         self.assertEqual(calls, [("preview", "ff0080"), ("apply", "ff0080")])
 
@@ -187,13 +178,13 @@ class ColorMenuTests(unittest.TestCase):
         ), patch("termcolor_manager.menu.show_color_preview"), patch(
             "termcolor_manager.menu.apply_to_handlers",
             side_effect=lambda handlers, color, cfg: applied.append(color) or color == "007fff",
-        ), patch("termcolor_manager.menu.offer_save_profile") as save_profile:
+        ), patch("termcolor_manager.menu.offer_save_preset") as save_profile:
             handle_color_flow([TermColorHandler()], {})
         self.assertEqual(applied, ["ff0080", "007fff"])
         save_profile.assert_not_called()
 
-    def test_only_manual_hex_or_rgb_can_be_saved_as_profile(self):
-        for source, should_offer_profile in (("hex", True), ("rgb", True), ("preset", False)):
+    def test_only_manual_hex_or_rgb_can_be_saved_as_preset(self):
+        for source, should_offer_preset in (("hex", True), ("rgb", True), ("preset", False)):
             with self.subTest(source=source):
                 with patch(
                     "termcolor_manager.menu.read_color_input",
@@ -202,9 +193,9 @@ class ColorMenuTests(unittest.TestCase):
                     "termcolor_manager.menu.show_color_preview"
                 ), patch(
                     "termcolor_manager.menu.apply_to_handlers", return_value=True
-                ), patch("termcolor_manager.menu.offer_save_profile") as save_profile:
+                ), patch("termcolor_manager.menu.offer_save_preset") as save_preset:
                     handle_color_flow([TermColorHandler()], {})
-                self.assertEqual(save_profile.called, should_offer_profile)
+                self.assertEqual(save_preset.called, should_offer_preset)
 
     def test_restore_menu_allows_manual_app_selection(self):
         handler = TermColorHandler()
@@ -942,81 +933,91 @@ class ProfileTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "valid HEX"):
                 profiles.import_profile(source)
 
-    def test_profile_cli_accepts_import_and_export_commands(self):
+    def test_preset_cli_accepts_commands_and_legacy_alias(self):
         parser = build_parser()
         import_args = parser.parse_args(
-            ["profiles", "import", "~/Ocean-Blue.json", "--overwrite"]
+            ["presets", "import", "~/Ocean-Blue.json", "--overwrite"]
         )
         export_args = parser.parse_args(
-            ["profiles", "export", "Ocean Blue", "~/Ocean-Blue.json"]
+            ["presets", "export", "Ocean Blue", "~/Ocean-Blue.json"]
         )
+        legacy_args = parser.parse_args(["profiles", "list"])
 
         self.assertEqual(import_args.name, "~/Ocean-Blue.json")
         self.assertTrue(import_args.overwrite)
         self.assertEqual(export_args.name, "Ocean Blue")
         self.assertEqual(export_args.path, "~/Ocean-Blue.json")
+        self.assertEqual(legacy_args.command, "profiles")
 
-    def test_profile_cli_import_invokes_profile_importer(self):
+    def test_preset_cli_import_invokes_preset_importer(self):
         with patch(
             "termcolor_manager.cli.profiles.import_profile",
             return_value="/home/user/.config/termcolor-manager/profiles/Ocean.json",
         ) as import_profile, patch("termcolor_manager.cli.logger.success"):
-            self.assertEqual(main(["profiles", "import", "~/Ocean.json"]), 0)
+            self.assertEqual(main(["presets", "import", "~/Ocean.json"]), 0)
 
         import_profile.assert_called_once_with("~/Ocean.json", overwrite=False)
 
-    def test_menu_imports_share_code_only_after_confirmation(self):
-        profile = {"name": "Ocean", "color": "00aaff", "apps": ["btop"]}
-        with patch("termcolor_manager.menu.prompt", side_effect=("share-code", "")), patch(
-            "termcolor_manager.menu.profiles.decode_profile_code", return_value=profile
+    def test_menu_imports_share_code_only_after_confirmation_and_keeps_preview_visible(self):
+        preset = {"name": "Ocean", "color": "00aaff", "apps": ["btop"]}
+        output = StringIO()
+        with patch("termcolor_manager.menu.prompt", return_value="share-code"), patch(
+            "termcolor_manager.menu.profiles.decode_profile_code", return_value=preset
         ), patch(
             "termcolor_manager.menu.profiles.load_profile", return_value=None
         ), patch(
-            "termcolor_manager.menu.select_option", return_value=0
+            "termcolor_manager.menu.select_option",
+            side_effect=lambda title, options, render_content=None: (
+                render_content() if render_content else None
+            ) or 0,
         ) as select_option, patch(
             "termcolor_manager.menu.profiles.save_profile", return_value="/profiles/Ocean.json"
         ) as save_profile, patch(
             "termcolor_manager.menu.logger.success"
-        ), patch("termcolor_manager.menu.show_color_preview") as preview, redirect_stdout(
-            StringIO()
-        ):
-            from termcolor_manager.menu import import_profile_code
+        ), redirect_stdout(output):
+            from termcolor_manager.menu import import_preset_code
 
-            import_profile_code()
+            import_preset_code()
 
-        select_option.assert_called_once_with("Import this profile?", ("Import profile", "Back"))
-        preview.assert_called_once_with("00aaff")
+        self.assertIn("Preset: Ocean", output.getvalue())
+        self.assertIn("HEX: #00aaff", output.getvalue())
+        self.assertIn("RGB: 0, 170, 255", output.getvalue())
+        self.assertIn("████", output.getvalue())
+        select_option.assert_called_once()
+        self.assertEqual(select_option.call_args.args[:2], ("Import this preset?", ("Import preset", "Back")))
         save_profile.assert_called_once_with("Ocean", "00aaff", ["btop"], overwrite=False)
 
     def test_menu_does_not_import_share_code_when_back_is_selected(self):
-        profile = {"name": "Ocean", "color": "00aaff", "apps": ["btop"]}
+        preset = {"name": "Ocean", "color": "00aaff", "apps": ["btop"]}
         with patch("termcolor_manager.menu.prompt", return_value="share-code"), patch(
-            "termcolor_manager.menu.profiles.decode_profile_code", return_value=profile
+            "termcolor_manager.menu.profiles.decode_profile_code", return_value=preset
         ), patch("termcolor_manager.menu.select_option", return_value=1) as select_option, patch(
             "termcolor_manager.menu.profiles.save_profile"
         ) as save_profile, redirect_stdout(StringIO()):
-            from termcolor_manager.menu import import_profile_code
+            from termcolor_manager.menu import import_preset_code
 
-            import_profile_code()
+            import_preset_code()
 
-        select_option.assert_called_once_with("Import this profile?", ("Import profile", "Back"))
+        select_option.assert_called_once()
+        self.assertEqual(select_option.call_args.args[:2], ("Import this preset?", ("Import preset", "Back")))
+        self.assertIsNotNone(select_option.call_args.kwargs["render_content"])
         save_profile.assert_not_called()
 
-    def test_menu_exports_code_with_hex_rgb_and_back_option(self):
-        profile = {"name": "Ocean", "color": "00aaff", "apps": ["btop"]}
-        code = profiles.encode_profile_code(profile)
+    def test_menu_exports_preset_code_with_hex_rgb_and_back_option(self):
+        preset = {"name": "Ocean", "color": "00aaff", "apps": ["btop"]}
+        code = profiles.encode_profile_code(preset)
         output = StringIO()
         with patch("termcolor_manager.menu.profiles.list_profiles", return_value=["Ocean"]), patch(
-            "termcolor_manager.menu.profiles.load_profile", return_value=profile
+            "termcolor_manager.menu.profiles.load_profile", return_value=preset
         ), patch("termcolor_manager.menu.select_option", return_value=0) as select_option, patch(
             "termcolor_manager.menu.prompt"
         ), redirect_stdout(output):
-            from termcolor_manager.menu import export_profile_code
+            from termcolor_manager.menu import export_preset_code
 
-            export_profile_code()
+            export_preset_code()
 
         select_option.assert_called_once_with(
-            "Choose a profile to export as a share code", ("Ocean", "Back")
+            "Choose a preset to export as a share code", ("Ocean", "Back")
         )
         self.assertIn("HEX: #00aaff", output.getvalue())
         self.assertIn("RGB: 0, 170, 255", output.getvalue())
@@ -1057,10 +1058,10 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(updates.check_for_updates())
 
     @patch("termcolor_manager.updates.update_to_tag", return_value=True)
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.2")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.3")
     def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_called_once_with("v1.5.2")
+        update_to_tag.assert_called_once_with("v1.5.3")
 
 
 class RestartTests(unittest.TestCase):

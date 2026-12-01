@@ -123,7 +123,7 @@ def run_uninstall(assume_yes=False, keep_data=False, restore=None):
     remove_generated_files()
 
     if not keep_data:
-        remove_directory(paths.CONFIG_DIR, "configuration, backups, profiles and history")
+        remove_directory(paths.CONFIG_DIR, "configuration, backups, presets and history")
 
     if not uninstall_package():
         return 1

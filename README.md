@@ -26,7 +26,7 @@ Escolha entre presets ou informe uma cor em HEX/RGB. O TermColor Manager encontr
 
 ## Navegação
 
-[Visão geral](#visao-geral) · [Sistemas](#sistemas-suportados) · [Instalação](#instalacao) · [Primeiros passos](#primeiros-passos) · [Ferramentas](#ferramentas-integradas) · [Perfis](#perfis-de-cor) · [Comandos](#comandos) · [Backup e restauração](#backup-e-restauracao) · [Desinstalação](#desinstalacao)
+[Visão geral](#visao-geral) · [Sistemas](#sistemas-suportados) · [Instalação](#instalacao) · [Primeiros passos](#primeiros-passos) · [Ferramentas](#ferramentas-integradas) · [Presets](#presets-de-cor) · [Comandos](#comandos) · [Backup e restauração](#backup-e-restauracao) · [Desinstalação](#desinstalacao)
 
 <a id="visao-geral"></a>
 
@@ -43,7 +43,7 @@ O **TermColor Manager** é uma ferramenta para Linux que personaliza as cores de
 | **Detecção automática** | Localiza ferramentas instaladas e mostra opções compatíveis. |
 | **Aplicação seletiva** | Aplique a cor em todas as ferramentas detectadas ou escolha manualmente. |
 | **Backups e restauração** | Preserve as configurações anteriores e restaure-as pelo menu. |
-| **Perfis e histórico** | Salve combinações de cores e consulte alterações anteriores. |
+| **Presets e histórico** | Salve combinações de cores, compartilhe por código e consulte alterações anteriores. |
 | **Atualização automática** | Verifica novas tags ao iniciar; se houver uma versão nova, atualiza e reinicia o aplicativo. |
 
 O programa é escrito em Python e não exige dependências Python externas.
@@ -118,50 +118,48 @@ R, G, B       Exemplo: 255, 0, 128
 rgb(R, G, B)  Exemplo: rgb(255, 0, 128)
 ```
 
-Os valores RGB aceitam componentes entre 0 e 255. A prévia mostra a cor e pede confirmação antes da aplicação. Se a cor for digitada manualmente em HEX ou RGB, o programa também permite salvá-la como perfil.
+Os valores RGB aceitam componentes entre 0 e 255. A prévia mostra a cor e pede confirmação antes da aplicação. Se a cor for digitada manualmente em HEX ou RGB, o programa também permite salvá-la como preset.
 
-<a id="perfis-de-cor"></a>
+<a id="presets-de-cor"></a>
 
-## 🎨 Perfis de cor: criar, usar, importar e exportar
+## 🎨 Presets de cor: salvar, importar e exportar
 
-Um perfil guarda **uma cor e a lista de ferramentas** onde ela será aplicada. É útil para alternar entre temas ou levar a mesma configuração para outro computador.
+Um preset guarda **uma cor e a lista de ferramentas** onde ela será aplicada. É útil para alternar entre temas ou compartilhar a mesma configuração.
 
-### Criar um perfil
+### Salvar um preset
 
 1. No menu principal, escolha **Apply to all installed tools** ou **Choose manually**.
 2. Digite uma cor em HEX/RGB e confirme a aplicação.
-3. Quando o programa perguntar **Save this as a color profile?**, responda `y`/`s` e digite um nome, por exemplo `Ocean Blue`.
+3. Quando o programa perguntar **Save this as a preset?**, responda `y`/`s` e digite um nome, por exemplo `Ocean Blue`.
 
-O perfil fica salvo localmente em `~/.config/termcolor-manager/profiles/`. Presets escolhidos pela lista não abrem automaticamente a pergunta de salvar; para criar um perfil, digite a cor no campo RGB/HEX.
+O preset fica salvo localmente. Cores escolhidas na lista de presets não abrem automaticamente a pergunta de salvar; para criar um novo preset, digite a cor no campo RGB/HEX.
 
-### Gerenciar pelo menu principal
+### Importar e exportar pelo menu
 
-Abra `termcolor` e escolha **Manage color profiles**. Nesse menu você pode listar perfis, aplicar um perfil salvo, importar um arquivo JSON, exportar um perfil para JSON ou excluir um perfil. As opções **Import profile from share code** e **Export profile as share code** também ficam diretamente no menu principal.
+No menu principal, escolha **Import / export Preset**. A tela reúne as ações de importar, exportar, listar, aplicar e excluir presets.
 
-Para compartilhar sem arquivo, escolha **Export profile as share code**, selecione um perfil e copie o código exibido. Ele inclui o nome, a cor (HEX e RGB) e as ferramentas do perfil. A outra pessoa escolhe **Import profile from share code**, cola o código e revisa os detalhes e a prévia; só será salvo depois de escolher **Import profile**. Há uma opção **Back** selecionável nas telas de revisão e seleção. Se o nome já existir, o programa pede confirmação antes de substituir.
+Para compartilhar, escolha **Export preset as share code**, selecione um preset e copie o código exibido. Para importar, escolha **Import preset from share code** e cole o código. A tela de confirmação mantém visíveis o nome, as ferramentas, os valores HEX/RGB e a prévia da cor; selecione **Import preset** para salvar ou **Back** para cancelar. Se já existir um preset com o mesmo nome, será solicitada confirmação antes de substituí-lo.
 
-O código é uma representação portátil codificada em Base64 com verificação contra erros de cópia; não é criptografia e não deve ser usado para esconder informações confidenciais.
+O código guarda os dados do preset em formato Base64 com verificação contra erros de cópia; não é criptografia e não deve ser usado para esconder informações confidenciais.
 
-### Importar e exportar pelo terminal
+### Comandos de presets
 
 ```bash
-# Ver perfis salvos
-termcolor profiles list
+# Ver presets salvos
+termcolor presets list
 
-# Exportar "Ocean Blue" para um arquivo que pode ser copiado
-termcolor profiles export "Ocean Blue" ~/Ocean-Blue.json
+# Exportar ou importar um preset em JSON
+termcolor presets export "Ocean Blue" ~/Ocean-Blue.json
+termcolor presets import ~/Ocean-Blue.json
 
-# Importar o JSON nesta instalação
-termcolor profiles import ~/Ocean-Blue.json
-
-# Aplicar ou excluir o perfil
-termcolor profiles apply "Ocean Blue"
-termcolor profiles delete "Ocean Blue"
+# Aplicar ou excluir um preset salvo
+termcolor presets apply "Ocean Blue"
+termcolor presets delete "Ocean Blue"
 ```
 
-Se já existir um perfil com o mesmo nome (ou o arquivo de exportação já existir), a operação não sobrescreve por padrão. Para confirmar a substituição explicitamente, acrescente `--overwrite` ao comando `import` ou `export`.
+O comando antigo `termcolor profiles` continua disponível como alias para compatibilidade. Se já existir um preset com o mesmo nome (ou o arquivo de exportação já existir), a operação não sobrescreve por padrão; acrescente `--overwrite` para confirmar a substituição.
 
-Um arquivo exportado é JSON simples, por exemplo:
+Um arquivo JSON exportado tem este formato:
 
 ```json
 {
@@ -171,7 +169,7 @@ Um arquivo exportado é JSON simples, por exemplo:
 }
 ```
 
-Ao aplicar o perfil, ferramentas que não estão instaladas são ignoradas; as que estiverem disponíveis recebem a cor salva.
+Ao aplicar o preset, ferramentas que não estão instaladas são ignoradas; as que estiverem disponíveis recebem a cor salva.
 
 <a id="ferramentas-integradas"></a>
 
@@ -203,11 +201,11 @@ Os fetches suportados também recebem cor no logo ASCII quando a ferramenta perm
 | `termcolor update` | Procura e instala a versão mais recente |
 | `termcolor version` | Exibe a versão instalada |
 | `termcolor history` | Lista alterações recentes |
-| `termcolor profiles list` | Lista os perfis salvos |
-| `termcolor profiles apply NOME` | Aplica um perfil |
-| `termcolor profiles import ARQUIVO.json` | Importa um perfil exportado |
-| `termcolor profiles export NOME ARQUIVO.json` | Exporta um perfil para compartilhar ou guardar |
-| `termcolor profiles delete NOME` | Exclui um perfil |
+| `termcolor presets list` | Lista os presets salvos |
+| `termcolor presets apply NOME` | Aplica um preset |
+| `termcolor presets import ARQUIVO.json` | Importa um preset exportado |
+| `termcolor presets export NOME ARQUIVO.json` | Exporta um preset para guardar ou compartilhar |
+| `termcolor presets delete NOME` | Exclui um preset |
 | `termcolor reset` | Restaura as opções padrão do próprio aplicativo |
 | `termcolor uninstall` | Inicia a desinstalação |
 | `termcolor --no-banner` | Oculta o banner nesta execução |
@@ -227,7 +225,7 @@ Antes de modificar arquivos, o programa salva cópias em:
 
 O menu permite restaurar todas as ferramentas detectadas ou selecionar quais ferramentas restaurar. Alguns aplicativos aceitam recarregamento imediato; outros só leem a configuração ao iniciar. O TermColor Manager não reinicia terminais ou shells em uso.
 
-Configurações, backups, histórico e perfis ficam em `~/.config/termcolor-manager/`.
+Configurações, backups, histórico e presets ficam em `~/.config/termcolor-manager/`.
 
 <a id="desinstalacao"></a>
 
@@ -243,7 +241,7 @@ O desinstalador pode restaurar as configurações originais antes de remover o a
 | --- | --- |
 | `-y`, `--yes` | Não pede confirmação |
 | `--restore` | Restaura as configurações das ferramentas |
-| `--keep-data` | Mantém backups, perfis e histórico |
+| `--keep-data` | Mantém backups, presets e histórico |
 
 Se o comando `termcolor` não estiver disponível:
 

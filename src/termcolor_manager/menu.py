@@ -53,10 +53,12 @@ def read_key():
         termios.tcsetattr(file_descriptor, termios.TCSADRAIN, previous_settings)
 
 
-def select_option(title, options):
+def select_option(title, options, render_content=None):
     selected = 0
     while True:
         clear_screen()
+        if render_content is not None:
+            render_content()
         sys.stdout.write(f"{title} (↑/↓, Enter, Esc = Back)\n\n")
         for index, option in enumerate(options):
             marker = ">" if index == selected else " "
@@ -165,9 +167,7 @@ def show_main_menu(hex_color=None, banner_enabled=True):
         "Apply to all installed tools",
         "Choose manually",
         "Restore default",
-        "Manage color profiles",
-        "Import profile from share code",
-        "Export profile as share code",
+        "Import / export Preset",
         "Exit",
     )
     selected = 0
@@ -186,8 +186,8 @@ def show_main_menu(hex_color=None, banner_enabled=True):
             selected = (selected + 1) % len(options)
         elif key == "enter":
             clear_screen()
-            return ("1", "2", "3", "4", "5", "6", "0")[selected]
-        elif key.isdigit() and key in ("0", "1", "2", "3", "4", "5", "6"):
+            return ("1", "2", "3", "4", "0")[selected]
+        elif key.isdigit() and key in ("0", "1", "2", "3", "4"):
             clear_screen()
             return key
         elif key in ("escape", "q"):
@@ -305,10 +305,10 @@ def restore_selection(detected, cfg):
         return
 
 
-def offer_save_profile(hex_color, handlers):
-    if not confirm("Save this as a color profile?"):
+def offer_save_preset(hex_color, handlers):
+    if not confirm("Save this as a preset?"):
         return
-    name = prompt("Profile name: ").strip()
+    name = prompt("Preset name: ").strip()
     if not name:
         return
     try:
@@ -316,25 +316,25 @@ def offer_save_profile(hex_color, handlers):
             name, hex_color, [handler.name for handler in handlers]
         )
     except (OSError, ValueError) as exc:
-        logger.error(f"Could not save profile: {exc}")
+        logger.error(f"Could not save preset: {exc}")
         return
-    logger.success(f"Profile saved at {path}")
+    logger.success(f"Preset saved at {path}")
 
 
-def _show_profile_names(names):
+def _show_preset_names(names):
     if not names:
-        logger.info("No saved color profiles")
+        logger.info("No saved presets")
         return
-    sys.stdout.write("\nSaved color profiles:\n")
+    sys.stdout.write("\nSaved presets:\n")
     for index, name in enumerate(names, start=1):
         sys.stdout.write(f"  {index}. {name}\n")
 
 
-def _choose_profile_name(names, instruction):
+def _choose_preset_name(names, instruction):
     if not names:
-        logger.info("No saved color profiles")
+        logger.info("No saved presets")
         return None
-    _show_profile_names(names)
+    _show_preset_names(names)
     raw = prompt(f"\n{instruction} (number or name, 0 = Back): ").strip()
     if raw in ("0", ""):
         return None
@@ -342,31 +342,34 @@ def _choose_profile_name(names, instruction):
         return names[int(raw) - 1]
     if raw in names:
         return raw
-    logger.error("Profile not found")
+    logger.error("Preset not found")
     return None
 
 
-def _show_profile_details(data):
+def _show_preset_details(data):
     red, green, blue = banner.hex_to_rgb(data["color"])
-    sys.stdout.write(f"Profile: {data['name']}\n")
+    sys.stdout.write(f"Preset: {data['name']}\n")
     sys.stdout.write(f"HEX: #{data['color']}\n")
     sys.stdout.write(f"RGB: {red}, {green}, {blue}\n")
     sys.stdout.write(f"Applications: {', '.join(data['apps'])}\n\n")
     show_color_preview(data["color"])
 
 
-def import_profile_code():
-    code = prompt("Paste the profile share code (0 = Back): ").strip()
+def import_preset_code():
+    code = prompt("Paste the preset share code (0 = Back): ").strip()
     if not code or code == "0":
         return
     try:
         data = profiles.decode_profile_code(code)
     except ValueError as exc:
-        logger.error(f"Could not read profile code: {exc}")
+        logger.error(f"Could not read preset code: {exc}")
         return
 
-    _show_profile_details(data)
-    if select_option("Import this profile?", ("Import profile", "Back")) != 0:
+    if select_option(
+        "Import this preset?",
+        ("Import preset", "Back"),
+        render_content=lambda: _show_preset_details(data),
+    ) != 0:
         return
 
     overwrite = False
@@ -374,8 +377,9 @@ def import_profile_code():
         if profiles.load_profile(data["name"]) is not None:
             overwrite = (
                 select_option(
-                    f"Profile '{data['name']}' already exists",
-                    ("Overwrite existing profile", "Back"),
+                    f"Preset '{data['name']}' already exists",
+                    ("Overwrite existing preset", "Back"),
+                    render_content=lambda: _show_preset_details(data),
                 )
                 == 0
             )
@@ -385,50 +389,50 @@ def import_profile_code():
             data["name"], data["color"], data["apps"], overwrite=overwrite
         )
     except (OSError, ValueError) as exc:
-        logger.error(f"Could not import profile: {exc}")
+        logger.error(f"Could not import preset: {exc}")
     else:
-        logger.success(f"Profile imported to {path}")
+        logger.success(f"Preset imported to {path}")
 
 
-def export_profile_code():
+def export_preset_code():
     names = profiles.list_profiles()
     if not names:
-        logger.info("No saved color profiles")
+        logger.info("No saved presets")
         return
     options = tuple(names) + ("Back",)
-    choice = select_option("Choose a profile to export as a share code", options)
+    choice = select_option("Choose a preset to export as a share code", options)
     if choice is None or choice == len(names):
         return
     try:
         data = profiles.load_profile(names[choice])
         if data is None:
-            logger.error("Profile not found")
+            logger.error("Preset not found")
             return
         code = profiles.encode_profile_code(data)
     except (OSError, ValueError) as exc:
-        logger.error(f"Could not export profile: {exc}")
+        logger.error(f"Could not export preset: {exc}")
         return
 
-    _show_profile_details(data)
+    _show_preset_details(data)
     sys.stdout.write("Share code (copy and send this to the recipient):\n")
     sys.stdout.write(f"{code}\n")
 
 
-def apply_saved_profile(name):
+def apply_saved_preset(name):
     try:
         data = profiles.load_profile(name)
     except (OSError, ValueError) as exc:
-        logger.error(f"Could not read profile: {exc}")
+        logger.error(f"Could not read preset: {exc}")
         return False
     if data is None:
-        logger.error("Profile not found")
+        logger.error("Preset not found")
         return False
 
     applied = False
     for app_name in data["apps"]:
         handler = registry.get_by_name(app_name)
         if handler is None:
-            logger.warn(f"Unsupported tool in profile: {app_name}")
+            logger.warn(f"Unsupported tool in preset: {app_name}")
             continue
         if not handler.is_installed():
             logger.warn(f"{handler.display_name} is not installed")
@@ -436,90 +440,50 @@ def apply_saved_profile(name):
         try:
             handler.apply_color(data["color"])
             history.add_entry(handler.name, data["color"], "applied")
-            logger.success(f"Applied profile color to {handler.display_name}")
+            logger.success(f"Applied preset color to {handler.display_name}")
             applied = True
         except Exception as exc:
             history.add_entry(handler.name, data["color"], "failed")
-            logger.error(f"Could not apply profile to {handler.display_name}: {exc}")
+            logger.error(f"Could not apply preset to {handler.display_name}: {exc}")
     return applied
 
 
-def manage_profiles():
+def manage_presets():
     options = (
-        "List saved profiles",
-        "Apply a profile",
-        "Import a profile from JSON",
-        "Export a profile to JSON",
-        "Delete a profile",
-        "Back to main menu",
+        "Import preset from share code",
+        "Export preset as share code",
+        "List saved presets",
+        "Apply a saved preset",
+        "Delete a preset",
+        "Back",
     )
     while True:
-        choice = select_option("Color profiles", options)
+        choice = select_option("Import / export Preset", options)
         if choice is None or choice == 5:
             return
         names = profiles.list_profiles()
         if choice == 0:
-            _show_profile_names(names)
-            prompt("\nPress Enter to continue...")
+            import_preset_code()
         elif choice == 1:
-            name = _choose_profile_name(names, "Choose a profile to apply")
-            if name:
-                apply_saved_profile(name)
-                prompt("\nPress Enter to continue...")
+            export_preset_code()
         elif choice == 2:
-            source = prompt("Path to the exported profile JSON (0 = Back): ").strip()
-            if source and source != "0":
-                try:
-                    path = profiles.import_profile(source)
-                except FileExistsError:
-                    if confirm("This profile already exists; overwrite it?"):
-                        try:
-                            path = profiles.import_profile(source, overwrite=True)
-                        except (OSError, ValueError) as exc:
-                            logger.error(f"Could not import profile: {exc}")
-                        else:
-                            logger.success(f"Profile imported to {path}")
-                    else:
-                        continue
-                except (OSError, ValueError) as exc:
-                    logger.error(f"Could not import profile: {exc}")
-                else:
-                    logger.success(f"Profile imported to {path}")
-                prompt("\nPress Enter to continue...")
+            _show_preset_names(names)
+            prompt("\nPress Enter to continue...")
         elif choice == 3:
-            name = _choose_profile_name(names, "Choose a profile to export")
+            name = _choose_preset_name(names, "Choose a preset to apply")
             if name:
-                destination = prompt("Destination JSON file path: ").strip()
-                if destination:
-                    try:
-                        path = profiles.export_profile(name, destination)
-                    except FileExistsError:
-                        if confirm("That file already exists; overwrite it?"):
-                            try:
-                                path = profiles.export_profile(
-                                    name, destination, overwrite=True
-                                )
-                            except (OSError, ValueError) as exc:
-                                logger.error(f"Could not export profile: {exc}")
-                            else:
-                                logger.success(f"Profile exported to {path}")
-                        else:
-                            continue
-                    except (OSError, ValueError) as exc:
-                        logger.error(f"Could not export profile: {exc}")
-                    else:
-                        logger.success(f"Profile exported to {path}")
-                    prompt("\nPress Enter to continue...")
+                apply_saved_preset(name)
+                prompt("\nPress Enter to continue...")
         elif choice == 4:
-            name = _choose_profile_name(names, "Choose a profile to delete")
-            if name and confirm(f"Delete profile '{name}'?"):
+            name = _choose_preset_name(names, "Choose a preset to delete")
+            if name and confirm(f"Delete preset '{name}'?"):
                 try:
                     if profiles.delete_profile(name):
-                        logger.success(f"Profile '{name}' deleted")
+                        logger.success(f"Preset '{name}' deleted")
                     else:
-                        logger.error("Profile not found")
+                        logger.error("Preset not found")
                 except (OSError, ValueError) as exc:
-                    logger.error(f"Could not delete profile: {exc}")
+                    logger.error(f"Could not delete preset: {exc}")
                 prompt("\nPress Enter to continue...")
 
 
@@ -544,7 +508,7 @@ def handle_color_flow(handlers_scope, cfg):
         if not apply_to_handlers(handlers_scope, hex_color, cfg):
             continue
         if source in ("hex", "rgb"):
-            offer_save_profile(hex_color, handlers_scope)
+            offer_save_preset(hex_color, handlers_scope)
         return
 
 
@@ -581,11 +545,7 @@ def run_menu(banner_enabled=True):
         elif choice == "3":
             restore_selection(detected, cfg)
         elif choice == "4":
-            manage_profiles()
-        elif choice == "5":
-            import_profile_code()
-        elif choice == "6":
-            export_profile_code()
+            manage_presets()
         else:
             logger.warn("Invalid option")
 
