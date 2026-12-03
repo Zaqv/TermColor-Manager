@@ -694,7 +694,7 @@ class CavaTests(unittest.TestCase):
             self.assertEqual(parser["color"]["foreground"], "yellow")
             warn.assert_called_once()
             self.assertIn("closest named color 'yellow'", warn.call_args.args[0])
-            self.assertIn("safe APT update", warn.call_args.args[0])
+            self.assertIn("official source installation", warn.call_args.args[0])
             self.assertIn("Cava 1.0.0 is the latest upstream release", warn.call_args.args[0])
 
     def test_cava_auto_update_skips_apt_candidate_without_hex_support(self):
@@ -738,6 +738,89 @@ class CavaTests(unittest.TestCase):
         self.assertTrue(
             any("APT candidate 0.7.4-1build2" in call.args[0] for call in info.call_args_list)
         )
+
+    def test_cava_auto_update_offers_upstream_when_apt_candidate_is_too_old(self):
+        from termcolor_manager.apps.cava import try_auto_update_cava
+
+        with patch("termcolor_manager.apps.cava.system.which", return_value="/usr/bin/apt-get"), patch(
+            "termcolor_manager.apps.cava.system.run_command",
+            side_effect=[
+                SimpleNamespace(returncode=0, stdout="", stderr=""),
+                SimpleNamespace(
+                    returncode=0,
+                    stdout="cava:\n  Candidate: 0.7.4-1build2\n",
+                    stderr="",
+                ),
+            ],
+        ), patch(
+            "termcolor_manager.apps.cava.install_upstream_cava",
+            return_value=(1, 0, 0),
+        ) as install:
+            self.assertEqual(try_auto_update_cava((0, 7, 4)), (1, 0, 0))
+
+        install.assert_called_once_with()
+
+    def test_upstream_cava_install_requires_confirmation(self):
+        from termcolor_manager.apps.cava import install_upstream_cava
+
+        with patch(
+            "termcolor_manager.apps.cava.sys.stdin",
+            SimpleNamespace(isatty=lambda: True),
+        ), patch("builtins.input", return_value="n"), patch(
+            "termcolor_manager.apps.cava.system.run_command"
+        ) as run:
+            self.assertIsNone(install_upstream_cava())
+
+        run.assert_not_called()
+
+    def test_upstream_cava_install_checks_commit_and_installed_version(self):
+        from termcolor_manager.apps.cava import (
+            UPSTREAM_CAVA_COMMIT,
+            install_upstream_cava,
+        )
+
+        command_results = [
+            SimpleNamespace(returncode=0, stdout="", stderr=""),
+            SimpleNamespace(returncode=0, stdout="", stderr=""),
+            SimpleNamespace(returncode=0, stdout=UPSTREAM_CAVA_COMMIT + "\n", stderr=""),
+            SimpleNamespace(returncode=0, stdout="", stderr=""),
+            SimpleNamespace(returncode=0, stdout="", stderr=""),
+            SimpleNamespace(returncode=0, stdout="", stderr=""),
+            SimpleNamespace(returncode=0, stdout="", stderr=""),
+            SimpleNamespace(returncode=0, stdout="cava 1.0.0\n", stderr=""),
+        ]
+        with patch(
+            "termcolor_manager.apps.cava._confirm_upstream_install", return_value=True
+        ), patch(
+            "termcolor_manager.apps.cava.system.run_command",
+            side_effect=command_results,
+        ) as run, patch(
+            "termcolor_manager.apps.cava.system.which",
+            return_value="/usr/local/bin/cava",
+        ):
+            self.assertEqual(install_upstream_cava(), (1, 0, 0))
+
+        self.assertEqual(run.call_count, 8)
+        self.assertEqual(
+            run.call_args_list[-1].args[0], ["/usr/local/bin/cava", "--version"]
+        )
+
+    def test_upstream_cava_install_refuses_unexpected_commit(self):
+        from termcolor_manager.apps.cava import install_upstream_cava
+
+        with patch(
+            "termcolor_manager.apps.cava._confirm_upstream_install", return_value=True
+        ), patch(
+            "termcolor_manager.apps.cava.system.run_command",
+            side_effect=[
+                SimpleNamespace(returncode=0, stdout="", stderr=""),
+                SimpleNamespace(returncode=0, stdout="", stderr=""),
+                SimpleNamespace(returncode=0, stdout="unexpected\n", stderr=""),
+            ],
+        ) as run:
+            self.assertIsNone(install_upstream_cava())
+
+        self.assertEqual(run.call_count, 3)
 
     def test_cava_auto_update_installs_only_hex_capable_apt_candidate(self):
         from termcolor_manager.apps.cava import try_auto_update_cava
@@ -1338,10 +1421,10 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(updates.check_for_updates())
 
     @patch("termcolor_manager.updates.update_to_tag", return_value=True)
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.11")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.12")
     def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_called_once_with("v1.5.11")
+        update_to_tag.assert_called_once_with("v1.5.12")
 
 
 class RestartTests(unittest.TestCase):

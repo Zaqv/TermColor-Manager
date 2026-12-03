@@ -73,7 +73,7 @@ def can_change_terminal_colors():
         return True
 
 
-def run_command(args, check=False, timeout=None):
+def run_command(args, check=False, timeout=None, cwd=None):
     try:
         return subprocess.run(
             args,
@@ -82,6 +82,7 @@ def run_command(args, check=False, timeout=None):
             text=True,
             check=check,
             timeout=timeout,
+            cwd=cwd,
         )
     except FileNotFoundError:
         return None
