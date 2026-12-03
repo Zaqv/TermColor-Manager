@@ -7,7 +7,7 @@ from contextlib import redirect_stdout
 from io import BytesIO, StringIO
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from termcolor_manager import backup, banner, colors, config, profiles, updates
 from termcolor_manager.apps.bat import BatHandler
@@ -580,9 +580,15 @@ class CavaTests(unittest.TestCase):
             stdout="cava 1.0.0\n", stderr="", returncode=0
         )
         with patch(
+            "termcolor_manager.apps.cava.system.which",
+            return_value="/usr/local/bin/cava",
+        ), patch(
+            "termcolor_manager.apps.cava.system.run_command",
+            return_value=SimpleNamespace(returncode=1, stdout="", stderr=""),
+        ) as package_query, patch(
             "termcolor_manager.apps.cava.subprocess.run",
             return_value=executable_result,
-        ) as run, patch("termcolor_manager.apps.cava.system.run_command") as package_query:
+        ) as run:
             from termcolor_manager.apps.cava import get_cava_version
 
             self.assertEqual(get_cava_version(), (1, 0, 0))
@@ -595,7 +601,35 @@ class CavaTests(unittest.TestCase):
             timeout=3,
             check=False,
         )
-        package_query.assert_not_called()
+        self.assertFalse(
+            any(
+                call.args[0][:2] == ["dpkg-query", "-W"]
+                for call in package_query.call_args_list
+            )
+        )
+
+    def test_cava_version_uses_metadata_for_package_owned_executable(self):
+        package_owner = SimpleNamespace(returncode=0, stdout="cava: /usr/bin/cava\n")
+        package_version = SimpleNamespace(returncode=0, stdout="0.7.4-1build2\n")
+        with patch(
+            "termcolor_manager.apps.cava.system.which", return_value="/usr/bin/cava"
+        ), patch(
+            "termcolor_manager.apps.cava.system.run_command",
+            side_effect=[package_owner, package_version],
+        ) as package_query, patch(
+            "termcolor_manager.apps.cava.subprocess.run"
+        ) as executable_query:
+            from termcolor_manager.apps.cava import get_cava_version
+
+            self.assertEqual(get_cava_version(), (0, 7, 4))
+
+        package_query.assert_has_calls(
+            [
+                call(["dpkg-query", "-S", "/usr/bin/cava"]),
+                call(["dpkg-query", "-W", "-f=${Version}", "cava"]),
+            ]
+        )
+        executable_query.assert_not_called()
 
     def apply_with_version(self, version, reload_result):
         temporary_directory = tempfile.TemporaryDirectory()
@@ -1282,10 +1316,10 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(updates.check_for_updates())
 
     @patch("termcolor_manager.updates.update_to_tag", return_value=True)
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.9")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.10")
     def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_called_once_with("v1.5.9")
+        update_to_tag.assert_called_once_with("v1.5.10")
 
 
 class RestartTests(unittest.TestCase):

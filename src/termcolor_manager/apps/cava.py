@@ -41,7 +41,35 @@ def _parse_version(text):
     return tuple(int(part) for part in match.groups())
 
 
+def _parse_executable_version(text):
+    match = re.search(
+        r"^\s*cava(?:\s+version)?\s+v?(\d+)\.(\d+)\.(\d+)\b",
+        text or "",
+        re.IGNORECASE | re.MULTILINE,
+    )
+    if not match:
+        return None
+    return tuple(int(part) for part in match.groups())
+
+
 def get_cava_version():
+    binary_path = system.which("cava")
+    if binary_path:
+        package_owners = (
+            (["dpkg-query", "-S", binary_path], ["dpkg-query", "-W", "-f=${Version}", "cava"]),
+            (["pacman", "-Qo", binary_path], ["pacman", "-Q", "cava"]),
+            (["rpm", "-qf", binary_path], ["rpm", "-q", "cava"]),
+        )
+        for owner_query, version_query in package_owners:
+            owner = system.run_command(owner_query)
+            if owner is None or owner.returncode != 0:
+                continue
+            result = system.run_command(version_query)
+            if result is not None and result.returncode == 0:
+                version = _parse_version(result.stdout)
+                if version:
+                    return version
+
     try:
         result = subprocess.run(
             ["cava", "--version"],
@@ -54,9 +82,14 @@ def get_cava_version():
     except (OSError, subprocess.TimeoutExpired):
         result = None
     if result is not None:
-        version = _parse_version((result.stdout or "") + (result.stderr or ""))
+        version = _parse_executable_version(
+            (result.stdout or "") + (result.stderr or "")
+        )
         if version:
             return version
+
+    if binary_path:
+        return None
 
     queries = (
         ["dpkg-query", "-W", "-f=${Version}", "cava"],
@@ -69,9 +102,6 @@ def get_cava_version():
             version = _parse_version(result.stdout)
             if version:
                 return version
-    result = system.run_command(["cava", "-v"])
-    if result is not None:
-        return _parse_version((result.stdout or "") + (result.stderr or ""))
     return None
 
 
