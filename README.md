@@ -24,6 +24,12 @@ Escolha entre presets ou informe uma cor em HEX/RGB. O TermColor Manager encontr
 
 ---
 
+> # ⚠️ AVISO: NÃO INSTALE VERSÕES ANTIGAS
+>
+> Use sempre a versão mais recente do TermColor Manager. Versões antigas podem ter mais bugs, menos recursos e integrações piores.
+>
+> Os comandos integrados `termcolor uninstall` e `termcolor update`, assim como a atualização automática ao iniciar, existem a partir da **v1.1.0**. Em versões anteriores, esses comandos não estão disponíveis; remover o programa pode exigir passos manuais.
+
 ## Navegação
 
 [Visão geral](#visao-geral) · [Sistemas](#sistemas-suportados) · [Instalação](#instalacao) · [Primeiros passos](#primeiros-passos) · [Ferramentas](#ferramentas-integradas) · [Presets](#presets-de-cor) · [Comandos](#comandos) · [Backup e restauração](#backup-e-restauracao) · [Desinstalação](#desinstalacao)
