@@ -1,6 +1,7 @@
 import configparser
 import os
 import re
+import subprocess
 
 from .. import backup, banner, logger, system
 from .base import AppHandler
@@ -40,6 +41,22 @@ def _parse_version(text):
 
 
 def get_cava_version():
+    try:
+        result = subprocess.run(
+            ["cava", "--version"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=3,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        result = None
+    if result is not None:
+        version = _parse_version((result.stdout or "") + (result.stderr or ""))
+        if version:
+            return version
+
     queries = (
         ["dpkg-query", "-W", "-f=${Version}", "cava"],
         ["pacman", "-Q", "cava"],
@@ -97,9 +114,12 @@ class CavaHandler(AppHandler):
             version_label = ".".join(map(str, version)) if version else "unknown"
             command = upgrade_command()
             upgrade_guidance = (
-                f"Run `{command}` and check `cava -v`."
+                f"Try `{command}` and check `cava --version`; if your distribution "
+                "does not offer Cava 0.8.3 or newer, follow the upstream installation instructions."
                 if command
-                else "Update Cava with your distribution's package manager and check `cava -v`."
+                else "Update Cava with your distribution's package manager and check "
+                "`cava --version`; if it does not offer Cava 0.8.3 or newer, follow "
+                "the upstream installation instructions."
             )
             logger.warn(
                 f"Cava {version_label} does not support custom HEX colors; "

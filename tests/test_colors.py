@@ -575,6 +575,28 @@ class ShellIntegrationTests(unittest.TestCase):
         )
 
 class CavaTests(unittest.TestCase):
+    def test_cava_version_prefers_executable_over_installed_package_metadata(self):
+        executable_result = SimpleNamespace(
+            stdout="cava 1.0.0\n", stderr="", returncode=0
+        )
+        with patch(
+            "termcolor_manager.apps.cava.subprocess.run",
+            return_value=executable_result,
+        ) as run, patch("termcolor_manager.apps.cava.system.run_command") as package_query:
+            from termcolor_manager.apps.cava import get_cava_version
+
+            self.assertEqual(get_cava_version(), (1, 0, 0))
+
+        run.assert_called_once_with(
+            ["cava", "--version"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=3,
+            check=False,
+        )
+        package_query.assert_not_called()
+
     def apply_with_version(self, version, reload_result):
         temporary_directory = tempfile.TemporaryDirectory()
         config_path = Path(temporary_directory.name) / "config"
@@ -638,7 +660,8 @@ class CavaTests(unittest.TestCase):
             self.assertEqual(parser["color"]["foreground"], "yellow")
             warn.assert_called_once()
             self.assertIn("closest named color 'yellow'", warn.call_args.args[0])
-            self.assertIn("Update Cava", warn.call_args.args[0])
+            self.assertIn("cava --version", warn.call_args.args[0])
+            self.assertIn("upstream installation instructions", warn.call_args.args[0])
             self.assertIn("Cava 1.0.0 is the latest upstream release", warn.call_args.args[0])
 
     def test_cava_upgrade_guidance_uses_available_package_manager(self):
@@ -1231,10 +1254,10 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(updates.check_for_updates())
 
     @patch("termcolor_manager.updates.update_to_tag", return_value=True)
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.7")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.8")
     def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_called_once_with("v1.5.7")
+        update_to_tag.assert_called_once_with("v1.5.8")
 
 
 class RestartTests(unittest.TestCase):
