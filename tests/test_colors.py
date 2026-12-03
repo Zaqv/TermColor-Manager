@@ -51,6 +51,7 @@ from termcolor_manager.menu import (
     manual_selection,
     restore_selection,
     select_preset,
+    select_option,
     show_main_menu,
     show_color_preview,
 )
@@ -119,6 +120,12 @@ class ColorTests(unittest.TestCase):
         ) as clear, patch("termcolor_manager.menu.banner.render_banner", return_value="banner"):
             self.assertEqual(show_main_menu(), "2")
         self.assertEqual(clear.call_count, 3)
+
+    def test_select_option_accepts_w_and_s_as_navigation_keys(self):
+        with patch(
+            "termcolor_manager.menu.read_key", side_effect=("s", "w", "enter")
+        ), patch("termcolor_manager.menu.clear_screen"):
+            self.assertEqual(select_option("Test", ("First", "Second")), 0)
 
     def test_main_menu_exposes_single_preset_import_export_option(self):
         output = StringIO()
@@ -247,6 +254,9 @@ class ColorMenuTests(unittest.TestCase):
         ), patch(
             "termcolor_manager.menu.registry.get_by_name",
             side_effect=lambda name: handlers.get(name),
+        ), patch(
+            "termcolor_manager.menu.registry.detect_installed",
+            return_value=[btop, cava],
         ), patch.object(btop, "is_installed", return_value=True), patch.object(
             cava, "is_installed", return_value=True
         ), patch(
@@ -262,6 +272,30 @@ class ColorMenuTests(unittest.TestCase):
 
         choose.assert_called_once_with([btop, cava])
         apply.assert_called_once_with(selected, "00aaff", {})
+
+    def test_apply_saved_preset_offers_all_installed_apps(self):
+        btop = BtopHandler()
+        cava = CavaHandler()
+        selected = [btop, cava]
+        with patch(
+            "termcolor_manager.menu.profiles.load_profile",
+            return_value={"name": "Ocean", "color": "a89b76", "apps": ["cava"]},
+        ), patch(
+            "termcolor_manager.menu.registry.detect_installed",
+            return_value=selected,
+        ), patch(
+            "termcolor_manager.menu.manual_selection", return_value=selected
+        ) as choose, patch(
+            "termcolor_manager.menu.config.load", return_value={}
+        ), patch(
+            "termcolor_manager.menu.apply_to_handlers", return_value=True
+        ) as apply:
+            from termcolor_manager.menu import apply_saved_preset
+
+            self.assertTrue(apply_saved_preset("Ocean", choose_apps=True))
+
+        choose.assert_called_once_with(selected)
+        apply.assert_called_once_with(selected, "a89b76", {})
 
     def test_restore_manual_selection_back_returns_to_restore_scope(self):
         with patch(
@@ -587,6 +621,40 @@ class CavaTests(unittest.TestCase):
             self.assertEqual(parser["color"]["foreground"], "green")
             self.assertEqual(parser["output"]["method"], "ncurses")
             can_change.assert_not_called()
+
+    def test_old_cava_warns_when_custom_hex_is_approximated(self):
+        temp_dir, config_path, handler, patches = self.apply_with_version(
+            (0, 8, 2), SimpleNamespace(returncode=1)
+        )
+        with temp_dir, patches[0], patches[1], patches[2], patches[3], patch(
+            "termcolor_manager.apps.cava.logger.warn"
+        ) as warn:
+            self.assertTrue(handler.apply_color("#a89b76"))
+
+            import configparser
+
+            parser = configparser.ConfigParser(interpolation=None)
+            parser.read(config_path)
+            self.assertEqual(parser["color"]["foreground"], "yellow")
+            warn.assert_called_once()
+            self.assertIn("closest named color 'yellow'", warn.call_args.args[0])
+            self.assertIn("Update Cava", warn.call_args.args[0])
+            self.assertIn("Cava 1.0.0 is the latest upstream release", warn.call_args.args[0])
+
+    def test_cava_upgrade_guidance_uses_available_package_manager(self):
+        with patch(
+            "termcolor_manager.apps.cava.system.which",
+            side_effect=lambda command: "/usr/bin/" + command if command == "dnf" else None,
+        ):
+            from termcolor_manager.apps.cava import upgrade_command
+
+            self.assertEqual(upgrade_command(), "sudo dnf upgrade cava")
+
+    def test_cava_upgrade_guidance_handles_unknown_package_manager(self):
+        with patch("termcolor_manager.apps.cava.system.which", return_value=None):
+            from termcolor_manager.apps.cava import upgrade_command
+
+            self.assertIsNone(upgrade_command())
 
 
 class RestoreTests(unittest.TestCase):
@@ -1163,10 +1231,10 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(updates.check_for_updates())
 
     @patch("termcolor_manager.updates.update_to_tag", return_value=True)
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.5")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.6")
     def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_called_once_with("v1.5.5")
+        update_to_tag.assert_called_once_with("v1.5.6")
 
 
 class RestartTests(unittest.TestCase):

@@ -105,7 +105,7 @@ Execute:
 termcolor
 ```
 
-Use as setas e Enter para navegar. Você pode aplicar a cor a todas as ferramentas detectadas, selecionar ferramentas individualmente ou restaurar as configurações anteriores. Em **Choose manually**, Enter marca uma ferramenta; use as setas e marque outras. Enter novamente sobre uma ferramenta marcada confirma a seleção e aplica a cor. Espaço desmarca uma ferramenta e Esc volta.
+Use as setas ou `W`/`S` e Enter para navegar. Você pode aplicar a cor a todas as ferramentas detectadas, selecionar ferramentas individualmente ou restaurar as configurações anteriores. Em **Choose manually**, Enter marca uma ferramenta; use as setas ou `W`/`S` e marque outras. Enter novamente sobre uma ferramenta marcada confirma a seleção e aplica a cor. Espaço desmarca uma ferramenta e Esc volta.
 
 ### 🎨 Formatos de cor
 
@@ -192,6 +192,8 @@ Os fetches suportados também recebem cor no logo ASCII quando a ferramenta perm
 > **🌈 Pipes.sh:** novas execuções usam a cor atualizada sem precisar recarregar o shell depois que a integração já foi carregada. Uma animação que já está rodando precisa ser reiniciada.
 
 > **🐚 Shells e tty-clock:** depois que a integração for carregada uma vez, Bash/Zsh atualizam a cor do prompt no próximo prompt, e Bash/Zsh/Fish usam a cor atualizada nas próximas execuções do `tty-clock`. Não precisa executar `source` de novo nem reiniciar o shell. Ao ativar a integração pela primeira vez em uma sessão que já estava aberta, carregue a configuração uma vez (`source ~/.bashrc`, `source ~/.zshrc` ou `source ~/.config/fish/config.fish`); um programa externo não consegue alterar diretamente o shell que o iniciou.
+
+> **🎨 Cava:** HEX personalizado requer Cava 0.8.3 ou mais recente. A versão upstream mais recente é 1.0.0 ([notas oficiais](https://github.com/karlstav/cava/releases/tag/1.0.0)). Se a versão instalada não aceitar HEX, o programa escolhe a cor nomeada mais próxima e mostra o comando do gerenciador de pacotes para atualizar. O pacote da distribuição pode estar atrás da versão upstream; confira `cava -v` após atualizar. A lista para aplicar um preset contém todas as ferramentas suportadas detectadas como instaladas.
 
 <a id="comandos"></a>
 

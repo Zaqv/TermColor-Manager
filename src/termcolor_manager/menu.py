@@ -18,6 +18,14 @@ def prompt(text):
     return input()
 
 
+def is_up_key(key):
+    return key in ("up", "w")
+
+
+def is_down_key(key):
+    return key in ("down", "s")
+
+
 def read_key():
     if not sys.stdin.isatty():
         return prompt("> ").strip().lower()
@@ -66,9 +74,9 @@ def select_option(title, options, render_content=None):
             sys.stdout.write(f"{marker} {option}\n")
 
         key = read_key()
-        if key == "up":
+        if is_up_key(key):
             selected = (selected - 1) % len(options)
-        elif key == "down":
+        elif is_down_key(key):
             selected = (selected + 1) % len(options)
         elif key == "enter":
             clear_screen()
@@ -115,9 +123,9 @@ def select_preset():
             show_color_preview(colors.preset_hex(selected))
 
         key = read_key()
-        if key == "up":
+        if is_up_key(key):
             selected = (selected - 1) % len(colors.PRESETS)
-        elif key == "down":
+        elif is_down_key(key):
             selected = (selected + 1) % len(colors.PRESETS)
         elif key == "enter":
             clear_screen()
@@ -181,9 +189,9 @@ def show_main_menu(hex_color=None, banner_enabled=True):
             key = "0" if index == len(options) - 1 else str(index + 1)
             sys.stdout.write(f"{marker} [{key}] {option}\n")
         key = read_key()
-        if key == "up":
+        if is_up_key(key):
             selected = (selected - 1) % len(options)
-        elif key == "down":
+        elif is_down_key(key):
             selected = (selected + 1) % len(options)
         elif key == "enter":
             clear_screen()
@@ -235,9 +243,9 @@ def manual_selection(handlers):
             sys.stdout.write(f"\nSelected: {names}\n")
 
         key = read_key()
-        if key == "up":
+        if is_up_key(key):
             current = (current - 1) % len(handlers)
-        elif key == "down":
+        elif is_down_key(key):
             current = (current + 1) % len(handlers)
         elif key in (" ", "space"):
             handler = handlers[current]
@@ -511,23 +519,22 @@ def apply_saved_preset(name, choose_apps=False):
         logger.error("Preset not found")
         return False
 
-    preset_handlers = []
-    for app_name in data["apps"]:
-        handler = registry.get_by_name(app_name)
-        if handler is None:
-            logger.warn(f"Unsupported tool in preset: {app_name}")
-            continue
-        if not handler.is_installed():
-            logger.warn(f"{handler.display_name} is not installed")
-            continue
-        preset_handlers.append(handler)
-
     if choose_apps:
-        selected = manual_selection(preset_handlers)
+        candidates = registry.detect_installed()
+        selected = manual_selection(candidates)
         if selected is None:
             return False
     else:
-        selected = preset_handlers
+        selected = []
+        for app_name in data["apps"]:
+            handler = registry.get_by_name(app_name)
+            if handler is None:
+                logger.warn(f"Unsupported tool in preset: {app_name}")
+                continue
+            if not handler.is_installed():
+                logger.warn(f"{handler.display_name} is not installed")
+                continue
+            selected.append(handler)
 
     if not selected:
         logger.warn("No installed tools selected from this preset")

@@ -2,8 +2,11 @@ import configparser
 import os
 import re
 
-from .. import backup, banner, system
+from .. import backup, banner, logger, system
 from .base import AppHandler
+
+LATEST_CAVA_VERSION = "1.0.0"
+LATEST_CAVA_RELEASE_URL = "https://github.com/karlstav/cava/releases/tag/1.0.0"
 
 NAMED_COLORS = {
     "black": (0, 0, 0),
@@ -58,6 +61,23 @@ def noncurses_supports_hex(version):
     return version is not None and version >= (0, 8, 3)
 
 
+def upgrade_command():
+    package_managers = (
+        ("apt-get", "sudo apt update && sudo apt install --only-upgrade cava"),
+        ("apt", "sudo apt update && sudo apt install --only-upgrade cava"),
+        ("dnf", "sudo dnf upgrade cava"),
+        ("yum", "sudo yum update cava"),
+        ("pacman", "sudo pacman -Syu cava"),
+        ("zypper", "sudo zypper update cava"),
+        ("apk", "doas apk upgrade cava"),
+        ("emerge", "sudo emerge --ask --update media-sound/cava"),
+    )
+    for package_manager, command in package_managers:
+        if system.which(package_manager):
+            return command
+    return None
+
+
 class CavaHandler(AppHandler):
     name = "cava"
     display_name = "Cava"
@@ -74,6 +94,19 @@ class CavaHandler(AppHandler):
         else:
             foreground_value = closest_named_color(hex_color)
             output_method = "ncurses"
+            version_label = ".".join(map(str, version)) if version else "unknown"
+            command = upgrade_command()
+            upgrade_guidance = (
+                f"Run `{command}` and check `cava -v`."
+                if command
+                else "Update Cava with your distribution's package manager and check `cava -v`."
+            )
+            logger.warn(
+                f"Cava {version_label} does not support custom HEX colors; "
+                f"using the closest named color '{foreground_value}'. "
+                f"{upgrade_guidance} Cava {LATEST_CAVA_VERSION} is the latest upstream "
+                f"release; see {LATEST_CAVA_RELEASE_URL}. A distro package may lag behind."
+            )
 
         config_path = self.existing_config_path()
         parser = configparser.ConfigParser(interpolation=None)
