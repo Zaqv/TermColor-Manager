@@ -134,7 +134,9 @@ def try_auto_update_cava(version):
         return version
 
     candidate_match = re.search(
-        r"^\s*Candidate:\s*(\S+)", policy.stdout or "", re.MULTILINE
+        r"^\s*(?:Candidate|Candidato):\s*(\S+)",
+        policy.stdout or "",
+        re.MULTILINE | re.IGNORECASE,
     )
     candidate_text = candidate_match.group(1) if candidate_match else None
     candidate_version = _parse_version(candidate_text or "")

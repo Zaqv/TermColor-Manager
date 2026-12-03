@@ -717,6 +717,28 @@ class CavaTests(unittest.TestCase):
         run.assert_any_call(["sudo", "apt-get", "update"], timeout=120)
         run.assert_any_call(["apt-cache", "policy", "cava"], timeout=10)
 
+    def test_cava_auto_update_reads_portuguese_apt_candidate(self):
+        from termcolor_manager.apps.cava import try_auto_update_cava
+
+        with patch("termcolor_manager.apps.cava.system.which", return_value="/usr/bin/apt-get"), patch(
+            "termcolor_manager.apps.cava.system.run_command",
+            side_effect=[
+                SimpleNamespace(returncode=0, stdout="", stderr=""),
+                SimpleNamespace(
+                    returncode=0,
+                    stdout="cava:\n  Instalado: 0.7.4-1build2\n  Candidato: 0.7.4-1build2\n",
+                    stderr="",
+                ),
+            ],
+        ) as run, patch("termcolor_manager.apps.cava.logger.info") as info:
+            self.assertEqual(try_auto_update_cava((0, 7, 4)), (0, 7, 4))
+
+        self.assertEqual(run.call_count, 2)
+        run.assert_any_call(["apt-cache", "policy", "cava"], timeout=10)
+        self.assertTrue(
+            any("APT candidate 0.7.4-1build2" in call.args[0] for call in info.call_args_list)
+        )
+
     def test_cava_auto_update_installs_only_hex_capable_apt_candidate(self):
         from termcolor_manager.apps.cava import try_auto_update_cava
 
@@ -1316,10 +1338,10 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(updates.check_for_updates())
 
     @patch("termcolor_manager.updates.update_to_tag", return_value=True)
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.10")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.11")
     def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_called_once_with("v1.5.10")
+        update_to_tag.assert_called_once_with("v1.5.11")
 
 
 class RestartTests(unittest.TestCase):
