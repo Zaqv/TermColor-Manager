@@ -660,24 +660,52 @@ class CavaTests(unittest.TestCase):
             self.assertEqual(parser["color"]["foreground"], "yellow")
             warn.assert_called_once()
             self.assertIn("closest named color 'yellow'", warn.call_args.args[0])
-            self.assertIn("cava --version", warn.call_args.args[0])
-            self.assertIn("upstream installation instructions", warn.call_args.args[0])
+            self.assertIn("safe APT update", warn.call_args.args[0])
             self.assertIn("Cava 1.0.0 is the latest upstream release", warn.call_args.args[0])
 
-    def test_cava_upgrade_guidance_uses_available_package_manager(self):
-        with patch(
-            "termcolor_manager.apps.cava.system.which",
-            side_effect=lambda command: "/usr/bin/" + command if command == "dnf" else None,
+    def test_cava_auto_update_skips_apt_candidate_without_hex_support(self):
+        from termcolor_manager.apps.cava import try_auto_update_cava
+
+        with patch("termcolor_manager.apps.cava.system.which", return_value="/usr/bin/apt-get"), patch(
+            "termcolor_manager.apps.cava.system.run_command",
+            side_effect=[
+                SimpleNamespace(returncode=0, stdout="", stderr=""),
+                SimpleNamespace(
+                    returncode=0,
+                    stdout="cava:\n  Installed: 0.4.0\n  Candidate: 0.7.4-1build2\n",
+                    stderr="",
+                ),
+            ],
+        ) as run:
+            self.assertEqual(try_auto_update_cava((0, 4, 0)), (0, 4, 0))
+
+        self.assertEqual(run.call_count, 2)
+        run.assert_any_call(["sudo", "apt-get", "update"], timeout=120)
+        run.assert_any_call(["apt-cache", "policy", "cava"], timeout=10)
+
+    def test_cava_auto_update_installs_only_hex_capable_apt_candidate(self):
+        from termcolor_manager.apps.cava import try_auto_update_cava
+
+        with patch("termcolor_manager.apps.cava.system.which", return_value="/usr/bin/apt-get"), patch(
+            "termcolor_manager.apps.cava.system.run_command",
+            side_effect=[
+                SimpleNamespace(returncode=0, stdout="", stderr=""),
+                SimpleNamespace(
+                    returncode=0,
+                    stdout="cava:\n  Installed: 0.4.0\n  Candidate: 0.8.3-1\n",
+                    stderr="",
+                ),
+                SimpleNamespace(returncode=0, stdout="", stderr=""),
+            ],
+        ) as run, patch(
+            "termcolor_manager.apps.cava.get_cava_version", return_value=(1, 0, 0)
         ):
-            from termcolor_manager.apps.cava import upgrade_command
+            self.assertEqual(try_auto_update_cava((0, 4, 0)), (1, 0, 0))
 
-            self.assertEqual(upgrade_command(), "sudo dnf upgrade cava")
-
-    def test_cava_upgrade_guidance_handles_unknown_package_manager(self):
-        with patch("termcolor_manager.apps.cava.system.which", return_value=None):
-            from termcolor_manager.apps.cava import upgrade_command
-
-            self.assertIsNone(upgrade_command())
+        run.assert_any_call(
+            ["sudo", "apt-get", "install", "--only-upgrade", "-y", "cava"],
+            timeout=180,
+        )
 
 
 class RestoreTests(unittest.TestCase):
@@ -1254,10 +1282,10 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(updates.check_for_updates())
 
     @patch("termcolor_manager.updates.update_to_tag", return_value=True)
-    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.8")
+    @patch("termcolor_manager.updates.latest_tag", return_value="v1.5.9")
     def test_auto_update_reports_when_it_installs_new_version(self, latest_tag, update_to_tag):
         self.assertTrue(updates.check_for_updates())
-        update_to_tag.assert_called_once_with("v1.5.8")
+        update_to_tag.assert_called_once_with("v1.5.9")
 
 
 class RestartTests(unittest.TestCase):

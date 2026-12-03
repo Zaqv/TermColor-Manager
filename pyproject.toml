@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "termcolor-manager"
-version = "1.5.7"
+version = "1.5.8"
 description = "Terminal aesthetic color manager for Linux CLI/TUI tools"
 authors = [{ name = "Zaqv43" }]
 license = { text = "MIT" }
