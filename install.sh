@@ -93,12 +93,21 @@ success "Requirements satisfied"
 info "Preparing installation directory..."
 mkdir -p "$(dirname "$INSTALL_DIR")"
 
+# When install.sh is piped from curl, BASH_SOURCE points to the shell rather
+# than the downloaded file. Only treat the current directory as a local source
+# checkout when it contains the files needed to install the package.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
+HAS_LOCAL_SOURCE=false
+if [ -n "$SCRIPT_DIR" ] \
+    && [ -d "$SCRIPT_DIR/src/termcolor_manager" ] \
+    && [ -f "$SCRIPT_DIR/pyproject.toml" ]; then
+    HAS_LOCAL_SOURCE=true
+fi
 
 if [ -d "$INSTALL_DIR/.git" ]; then
     info "Existing installation found, updating..."
     git -C "$INSTALL_DIR" pull
-elif [ -n "$SCRIPT_DIR" ] && [ -d "$SCRIPT_DIR/src" ] && [ "$SCRIPT_DIR" != "$INSTALL_DIR" ]; then
+elif [ "$HAS_LOCAL_SOURCE" = true ] && [ "$SCRIPT_DIR" != "$INSTALL_DIR" ]; then
     info "Using local source tree..."
     mkdir -p "$INSTALL_DIR/src"
     rm -rf "$INSTALL_DIR/src/termcolor_manager"
@@ -110,14 +119,15 @@ elif [ -n "$SCRIPT_DIR" ] && [ -d "$SCRIPT_DIR/src" ] && [ "$SCRIPT_DIR" != "$IN
 else
     info "Cloning repository..."
     if [ -e "$INSTALL_DIR" ]; then
-        # A previous interrupted install may have left this directory behind.
-        # Clone first, then preserve the old directory before replacing it.
+        # Clone before moving anything, so a network error never destroys an
+        # existing install. Preserve stale files and virtual environments.
         clone_dir="$(mktemp -d "${INSTALL_DIR}.clone.XXXXXX")"
         if ! git clone "$REPO_URL" "$clone_dir"; then
             rm -rf "$clone_dir"
             error "Could not clone the repository; the existing installation directory was left untouched."
             exit 1
         fi
+
         backup_dir="$(mktemp -d "${INSTALL_DIR}.backup.XXXXXX")"
         if ! mv "$INSTALL_DIR" "$backup_dir/previous-install"; then
             rm -rf "$clone_dir" "$backup_dir"
