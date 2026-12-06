@@ -81,16 +81,17 @@ info "Checking requirements..."
 install_missing_packages
 require_command python3
 require_command git
-if ! python3 -m venv "$INSTALL_DIR/.venv-check" >/dev/null 2>&1; then
+probe_dir="$(mktemp -d)"
+if ! python3 -m venv "$probe_dir/venv" >/dev/null 2>&1; then
+    rm -rf "$probe_dir"
     error "Python's venv module is missing. Install the Python venv package for your distribution."
-    rm -rf "$INSTALL_DIR/.venv-check"
     exit 1
 fi
-rm -rf "$INSTALL_DIR/.venv-check"
+rm -rf "$probe_dir"
 success "Requirements satisfied"
 
 info "Preparing installation directory..."
-mkdir -p "$INSTALL_DIR"
+mkdir -p "$(dirname "$INSTALL_DIR")"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
 
@@ -108,11 +109,31 @@ elif [ -n "$SCRIPT_DIR" ] && [ -d "$SCRIPT_DIR/src" ] && [ "$SCRIPT_DIR" != "$IN
     fi
 else
     info "Cloning repository..."
-    if [ -e "$INSTALL_DIR" ] && [ ! -d "$INSTALL_DIR/.git" ]; then
-        error "Install directory exists but is not a Git checkout: $INSTALL_DIR"
-        exit 1
+    if [ -e "$INSTALL_DIR" ]; then
+        # A previous interrupted install may have left this directory behind.
+        # Clone first, then preserve the old directory before replacing it.
+        clone_dir="$(mktemp -d "${INSTALL_DIR}.clone.XXXXXX")"
+        if ! git clone "$REPO_URL" "$clone_dir"; then
+            rm -rf "$clone_dir"
+            error "Could not clone the repository; the existing installation directory was left untouched."
+            exit 1
+        fi
+        backup_dir="$(mktemp -d "${INSTALL_DIR}.backup.XXXXXX")"
+        if ! mv "$INSTALL_DIR" "$backup_dir/previous-install"; then
+            rm -rf "$clone_dir" "$backup_dir"
+            error "Could not move the old installation directory; it was left untouched."
+            exit 1
+        fi
+        if ! mv "$clone_dir" "$INSTALL_DIR"; then
+            mv "$backup_dir/previous-install" "$INSTALL_DIR"
+            rm -rf "$clone_dir" "$backup_dir"
+            error "Could not prepare the new installation; the old directory was restored."
+            exit 1
+        fi
+        info "Previous files were preserved at $backup_dir/previous-install"
+    else
+        git clone "$REPO_URL" "$INSTALL_DIR"
     fi
-    git clone "$REPO_URL" "$INSTALL_DIR"
 fi
 success "Source ready at $INSTALL_DIR"
 
